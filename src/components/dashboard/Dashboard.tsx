@@ -2,31 +2,57 @@
 
 import React from 'react';
 import { useApp } from '@/contexts/AppContext';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatCurrency } from '@/lib/storage';
 import { 
-  TrendingUp, 
-  TrendingDown, 
-  DollarSign, 
+  ShoppingCart, 
+  ShoppingBag, 
   Package,
-  AlertTriangle,
-  Users
+  Calculator,
+  TrendingUp,
+  AlertTriangle
 } from 'lucide-react';
+
+const StatCard = ({ title, value, icon: Icon, subtitle }: {
+  title: string;
+  value: string | number;
+  icon: React.ComponentType<{className?: string}>;
+  subtitle?: string;
+}) => (
+  <div className="p-6 border-2 border-gray-300 bg-white shadow-md">
+    <div className="flex items-center justify-between mb-4">
+      <h3 className="text-lg font-bold text-gray-800 font-mono">
+        {title}
+      </h3>
+      <Icon className="h-8 w-8 text-gray-600" />
+    </div>
+    <div className="text-3xl font-bold mb-2 text-gray-900 font-mono">
+      {value}
+    </div>
+    {subtitle && (
+      <p className="text-sm text-gray-600">
+        {subtitle}
+      </p>
+    )}
+  </div>
+);
+
+const InfoCard = ({ children }: { children: React.ReactNode }) => (
+  <div className="p-8 border-2 border-gray-300 bg-white shadow-md text-center">
+    {children}
+  </div>
+);
 
 export default function Dashboard() {
   const { 
     getResumenFinanciero, 
     getResumenInventario, 
-    facturas,
-    clientes,
-    alertas,
     loading 
   } = useApp();
 
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-4 border-gray-300 border-t-gray-900"></div>
       </div>
     );
   }
@@ -35,149 +61,95 @@ export default function Dashboard() {
   const resumenInventario = getResumenInventario();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Header */}
-      <div className="border-b border-gray-200 pb-4">
-        <h1 className="text-2xl font-semibold text-gray-900">Panel Principal</h1>
-        <p className="text-gray-600">
-          Resumen general de tu ferretería
+      <div className="text-center border-b-2 border-gray-300 pb-6">
+        <h1 className="text-4xl font-bold mb-2 text-gray-900 font-mono">
+          FERRE SYSTEM
+        </h1>
+        <p className="text-lg text-gray-600 font-mono">
+          Sistema de Gestión para Ferreterías
         </p>
       </div>
 
-      {/* Resumen Financiero */}
-      <div>
-        <h2 className="text-lg font-medium text-gray-900 mb-4">Resumen Financiero</h2>
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card className="border border-gray-200">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">
-                Total Ingresos
-              </CardTitle>
-              <TrendingUp className="h-4 w-4 text-green-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-green-600">
-                {formatCurrency(resumen.ingresos)}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border border-gray-200">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">
-                Total Gastos
-              </CardTitle>
-              <TrendingDown className="h-4 w-4 text-red-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-red-600">
-                {formatCurrency(resumen.gastos)}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border border-gray-200">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">
-                Beneficio Neto
-              </CardTitle>
-              <DollarSign className="h-4 w-4 text-blue-600" />
-            </CardHeader>
-            <CardContent>
-              <div className={`text-2xl font-bold ${
-                resumen.beneficio >= 0 ? 'text-green-600' : 'text-red-600'
-              }`}>
-                {formatCurrency(resumen.beneficio)}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+      {/* Resumen Principal */}
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          title="INGRESOS"
+          value={formatCurrency(resumen.ingresos)}
+          icon={TrendingUp}
+          subtitle="Total acumulado"
+        />
+        <StatCard
+          title="GASTOS"
+          value={formatCurrency(resumen.gastos)}
+          icon={ShoppingCart}
+          subtitle="Total gastado"
+        />
+        <StatCard
+          title="PRODUCTOS"
+          value={resumenInventario.totalProductos}
+          icon={Package}
+          subtitle="En inventario"
+        />
+        <StatCard
+          title="BENEFICIO"
+          value={formatCurrency(resumen.beneficio)}
+          icon={Calculator}
+          subtitle={resumen.beneficio >= 0 ? "Ganancia" : "Pérdida"}
+        />
       </div>
 
-      {/* Resumen de Inventario */}
-      <div>
-        <h2 className="text-lg font-medium text-gray-900 mb-4">Inventario</h2>
-        <div className="grid gap-4 md:grid-cols-4">
-          <Card className="border border-gray-200">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">
-                Total Productos
-              </CardTitle>
-              <Package className="h-4 w-4 text-blue-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {resumenInventario.totalProductos}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border border-gray-200">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">
-                Valor Inventario
-              </CardTitle>
-              <DollarSign className="h-4 w-4 text-green-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-green-600">
-                {formatCurrency(resumenInventario.valorInventario)}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border border-gray-200">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">
-                Stock Bajo
-              </CardTitle>
-              <AlertTriangle className="h-4 w-4 text-orange-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-orange-600">
-                {resumenInventario.productosStockBajo}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border border-gray-200">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">
-                Total Clientes
-              </CardTitle>
-              <Users className="h-4 w-4 text-purple-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {clientes.filter(c => c.activo).length}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-
-      {/* Productos con Stock Bajo */}
+      {/* Alertas de Stock */}
       {resumenInventario.productosStockBajo > 0 && (
-        <div>
-          <h2 className="text-lg font-medium text-gray-900 mb-4">Atención Requerida</h2>
-          <Card className="border border-orange-200 bg-orange-50">
-            <CardHeader>
-              <CardTitle className="text-orange-800 flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5" />
-                Productos con Stock Bajo
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-orange-700">
-                Tienes {resumenInventario.productosStockBajo} productos que requieren reposición.
+        <div className="p-6 border-2 border-gray-400 bg-gray-100">
+          <div className="flex items-center gap-4">
+            <AlertTriangle className="h-12 w-12 text-gray-700" />
+            <div>
+              <h3 className="text-xl font-bold mb-2 text-gray-900 font-mono">
+                ATENCIÓN: Stock Bajo
+              </h3>
+              <p className="text-lg text-gray-700">
+                Tienes {resumenInventario.productosStockBajo} productos que necesitan reposición
               </p>
-              <p className="text-sm text-orange-600 mt-1">
-                Ve a la sección de Productos para revisar el inventario.
-              </p>
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </div>
       )}
+
+      {/* Secciones Principales */}
+      <div className="grid gap-6 md:grid-cols-2">
+        <InfoCard>
+          <ShoppingCart className="h-16 w-16 mx-auto mb-4 text-gray-600" />
+          <h3 className="text-2xl font-bold mb-2 text-gray-900 font-mono">
+            GESTIÓN DE COMPRAS
+          </h3>
+          <p className="text-gray-600">
+            Administra las compras a proveedores
+          </p>
+        </InfoCard>
+
+        <InfoCard>
+          <ShoppingBag className="h-16 w-16 mx-auto mb-4 text-gray-600" />
+          <h3 className="text-2xl font-bold mb-2 text-gray-900 font-mono">
+            GESTIÓN DE VENTAS
+          </h3>
+          <p className="text-gray-600">
+            Registra y controla las ventas
+          </p>
+        </InfoCard>
+      </div>
+
+      {/* Valor del Inventario */}
+      <InfoCard>
+        <Package className="h-20 w-20 mx-auto mb-4 text-gray-600" />
+        <h3 className="text-3xl font-bold mb-4 text-gray-900 font-mono">
+          VALOR TOTAL DEL INVENTARIO
+        </h3>
+        <div className="text-5xl font-bold text-gray-900 font-mono">
+          {formatCurrency(resumenInventario.valorInventario)}
+        </div>
+      </InfoCard>
     </div>
   );
 }
