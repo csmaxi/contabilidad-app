@@ -65,19 +65,19 @@ export default function ProductosPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
       <div className="border-b border-gray-200 pb-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Productos</h1>
-            <p className="text-gray-600">
+            <h1 className="text-xl sm:text-2xl font-semibold text-gray-900">Productos</h1>
+            <p className="text-sm sm:text-base text-gray-600">
               Gestiona tu inventario de productos
             </p>
           </div>
           <Button 
             onClick={() => setIsDialogOpen(true)}
-            className="bg-blue-600 hover:bg-blue-700"
+            className="bg-blue-600 hover:bg-blue-700 w-full sm:w-auto"
           >
             <Plus className="h-4 w-4 mr-2" />
             Nuevo Producto
@@ -88,7 +88,7 @@ export default function ProductosPage() {
       {/* Filtros */}
       <Card className="border border-gray-200">
         <CardContent className="pt-6">
-          <div className="flex gap-4">
+          <div className="flex flex-col sm:flex-row gap-4">
             <div className="flex-1">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -102,7 +102,7 @@ export default function ProductosPage() {
             </div>
             
             <Select value={filterCategoria} onValueChange={setFilterCategoria}>
-              <SelectTrigger className="w-[200px]">
+              <SelectTrigger className="w-full sm:w-[200px]">
                 <SelectValue placeholder="Categoría" />
               </SelectTrigger>
               <SelectContent>
@@ -121,7 +121,7 @@ export default function ProductosPage() {
       {/* Lista de productos */}
       <Card className="border border-gray-200">
         <CardHeader>
-          <CardTitle>
+          <CardTitle className="text-lg sm:text-xl">
             Productos ({filteredProducts.length})
           </CardTitle>
         </CardHeader>
@@ -142,81 +142,86 @@ export default function ProductosPage() {
               </Button>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-gray-200">
-                    <th className="text-left py-3 px-2 font-medium text-gray-700">Código</th>
-                    <th className="text-left py-3 px-2 font-medium text-gray-700">Producto</th>
-                    <th className="text-left py-3 px-2 font-medium text-gray-700">Categoría</th>
-                    <th className="text-right py-3 px-2 font-medium text-gray-700">Stock</th>
-                    <th className="text-right py-3 px-2 font-medium text-gray-700">Precio</th>
-                    <th className="text-center py-3 px-2 font-medium text-gray-700">Estado</th>
-                    <th className="text-center py-3 px-2 font-medium text-gray-700">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredProducts.map((producto) => {
-                    const categoria = getCategoriaById(producto.categoriaId);
-                    const stockStatus = getStockStatus(producto);
-                    
-                    return (
-                      <tr key={producto.id} className="border-b border-gray-100 hover:bg-gray-50">
-                        <td className="py-3 px-2 font-mono text-sm text-gray-600">
-                          {producto.codigo}
-                        </td>
-                        <td className="py-3 px-2">
-                          <div>
-                            <p className="font-medium text-gray-900">{producto.nombre}</p>
-                            {producto.descripcion && (
-                              <p className="text-sm text-gray-500">{producto.descripcion}</p>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3 px-2 text-gray-600">
-                          {categoria?.nombre || 'Sin categoría'}
-                        </td>
-                        <td className="py-3 px-2 text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <span className="font-medium">{producto.stock}</span>
-                            {producto.stock <= producto.stockMinimo && (
-                              <AlertTriangle className="h-4 w-4 text-orange-500" />
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3 px-2 text-right font-medium">
-                          {formatCurrency(producto.precioVenta)}
-                        </td>
-                        <td className="py-3 px-2 text-center">
-                          <span className={`text-sm font-medium ${stockStatus.color}`}>
-                            {stockStatus.status}
-                          </span>
-                        </td>
-                        <td className="py-3 px-2">
-                          <div className="flex items-center justify-center gap-2">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleEdit(producto)}
-                              className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleDelete(producto.id)}
-                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="overflow-x-auto -mx-4 sm:mx-0">
+              <div className="inline-block min-w-full align-middle">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="text-left py-3 px-2 sm:px-4 font-medium text-gray-700 text-xs sm:text-sm">Código</th>
+                      <th className="text-left py-3 px-2 sm:px-4 font-medium text-gray-700 text-xs sm:text-sm">Producto</th>
+                      <th className="hidden md:table-cell text-left py-3 px-2 sm:px-4 font-medium text-gray-700 text-xs sm:text-sm">Categoría</th>
+                      <th className="text-right py-3 px-2 sm:px-4 font-medium text-gray-700 text-xs sm:text-sm">Stock</th>
+                      <th className="text-right py-3 px-2 sm:px-4 font-medium text-gray-700 text-xs sm:text-sm">Precio</th>
+                      <th className="hidden sm:table-cell text-center py-3 px-2 sm:px-4 font-medium text-gray-700 text-xs sm:text-sm">Estado</th>
+                      <th className="text-center py-3 px-2 sm:px-4 font-medium text-gray-700 text-xs sm:text-sm">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {filteredProducts.map((producto) => {
+                      const categoria = getCategoriaById(producto.categoriaId);
+                      const stockStatus = getStockStatus(producto);
+                      
+                      return (
+                        <tr key={producto.id} className="hover:bg-gray-50">
+                          <td className="py-3 px-2 sm:px-4 font-mono text-xs sm:text-sm text-gray-600 whitespace-nowrap">
+                            {producto.codigo}
+                          </td>
+                          <td className="py-3 px-2 sm:px-4">
+                            <div>
+                              <p className="font-medium text-gray-900 text-xs sm:text-sm">{producto.nombre}</p>
+                              {producto.descripcion && (
+                                <p className="text-xs text-gray-500 hidden sm:block">{producto.descripcion}</p>
+                              )}
+                              <p className="text-xs text-gray-500 sm:hidden md:hidden">
+                                {categoria?.nombre || 'Sin categoría'}
+                              </p>
+                            </div>
+                          </td>
+                          <td className="hidden md:table-cell py-3 px-2 sm:px-4 text-xs sm:text-sm text-gray-600">
+                            {categoria?.nombre || 'Sin categoría'}
+                          </td>
+                          <td className="py-3 px-2 sm:px-4 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <span className="font-medium text-xs sm:text-sm">{producto.stock}</span>
+                              {producto.stock <= producto.stockMinimo && (
+                                <AlertTriangle className="h-4 w-4 text-orange-500 flex-shrink-0" />
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-2 sm:px-4 text-right font-medium text-xs sm:text-sm whitespace-nowrap">
+                            {formatCurrency(producto.precioVenta)}
+                          </td>
+                          <td className="hidden sm:table-cell py-3 px-2 sm:px-4 text-center">
+                            <span className={`text-xs sm:text-sm font-medium ${stockStatus.color}`}>
+                              {stockStatus.status}
+                            </span>
+                          </td>
+                          <td className="py-3 px-2 sm:px-4">
+                            <div className="flex items-center justify-center gap-1 sm:gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleEdit(producto)}
+                                className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 h-8 w-8 p-0"
+                              >
+                                <Pencil className="h-3 w-3 sm:h-4 sm:w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleDelete(producto.id)}
+                                className="text-red-600 hover:text-red-700 hover:bg-red-50 h-8 w-8 p-0"
+                              >
+                                <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </CardContent>

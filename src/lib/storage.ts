@@ -61,7 +61,7 @@ export const storage = {
   // ==================== PRODUCTOS ====================
   getProductos: (): Producto[] => {
     if (typeof window === 'undefined') return [];
-    const data = localStorage.getItem('ferreteria_productos');
+    const data = localStorage.getItem('negocio_productos');
     if (data) {
       const productos = JSON.parse(data);
       return productos.map((p: Producto & { fechaCreacion: string; fechaUltimaActualizacion: string }) => ({
@@ -75,13 +75,13 @@ export const storage = {
 
   saveProductos: (productos: Producto[]): void => {
     if (typeof window === 'undefined') return;
-    localStorage.setItem('ferreteria_productos', JSON.stringify(productos));
+    localStorage.setItem('negocio_productos', JSON.stringify(productos));
   },
 
   // ==================== CATEGORÍAS ====================
   getCategorias: (): Categoria[] => {
     if (typeof window === 'undefined') return [];
-    const data = localStorage.getItem('ferreteria_categorias');
+    const data = localStorage.getItem('negocio_categorias');
     if (data) {
       const categorias = JSON.parse(data);
       return categorias.map((c: Categoria & { fechaCreacion: string }) => ({
@@ -94,13 +94,13 @@ export const storage = {
 
   saveCategorias: (categorias: Categoria[]): void => {
     if (typeof window === 'undefined') return;
-    localStorage.setItem('ferreteria_categorias', JSON.stringify(categorias));
+    localStorage.setItem('negocio_categorias', JSON.stringify(categorias));
   },
 
   // ==================== PROVEEDORES ====================
   getProveedores: (): Proveedor[] => {
     if (typeof window === 'undefined') return [];
-    const data = localStorage.getItem('ferreteria_proveedores');
+    const data = localStorage.getItem('negocio_proveedores');
     if (data) {
       const proveedores = JSON.parse(data);
       return proveedores.map((p: Proveedor & { fechaCreacion: string }) => ({
@@ -113,13 +113,13 @@ export const storage = {
 
   saveProveedores: (proveedores: Proveedor[]): void => {
     if (typeof window === 'undefined') return;
-    localStorage.setItem('ferreteria_proveedores', JSON.stringify(proveedores));
+    localStorage.setItem('negocio_proveedores', JSON.stringify(proveedores));
   },
 
   // ==================== VENTAS ====================
   getVentas: (): Venta[] => {
     if (typeof window === 'undefined') return [];
-    const data = localStorage.getItem('ferreteria_ventas');
+    const data = localStorage.getItem('negocio_ventas');
     if (data) {
       const ventas = JSON.parse(data);
       return ventas.map((v: Venta & { fecha: string; fechaCreacion: string }) => ({
@@ -133,13 +133,13 @@ export const storage = {
 
   saveVentas: (ventas: Venta[]): void => {
     if (typeof window === 'undefined') return;
-    localStorage.setItem('ferreteria_ventas', JSON.stringify(ventas));
+    localStorage.setItem('negocio_ventas', JSON.stringify(ventas));
   },
 
   // ==================== COMPRAS ====================
   getCompras: (): OrdenCompra[] => {
     if (typeof window === 'undefined') return [];
-    const data = localStorage.getItem('ferreteria_compras');
+    const data = localStorage.getItem('negocio_compras');
     if (data) {
       const compras = JSON.parse(data);
       return compras.map((c: OrdenCompra & { 
@@ -160,13 +160,13 @@ export const storage = {
 
   saveCompras: (compras: OrdenCompra[]): void => {
     if (typeof window === 'undefined') return;
-    localStorage.setItem('ferreteria_compras', JSON.stringify(compras));
+    localStorage.setItem('negocio_compras', JSON.stringify(compras));
   },
 
   // ==================== MOVIMIENTOS DE STOCK ====================
   getMovimientosStock: (): MovimientoStock[] => {
     if (typeof window === 'undefined') return [];
-    const data = localStorage.getItem('ferreteria_movimientos_stock');
+    const data = localStorage.getItem('negocio_movimientos_stock');
     if (data) {
       const movimientos = JSON.parse(data);
       return movimientos.map((m: MovimientoStock & { fecha: string }) => ({
@@ -179,13 +179,13 @@ export const storage = {
 
   saveMovimientosStock: (movimientos: MovimientoStock[]): void => {
     if (typeof window === 'undefined') return;
-    localStorage.setItem('ferreteria_movimientos_stock', JSON.stringify(movimientos));
+    localStorage.setItem('negocio_movimientos_stock', JSON.stringify(movimientos));
   },
 
   // ==================== ALERTAS ====================
   getAlertas: (): AlertaStock[] => {
     if (typeof window === 'undefined') return [];
-    const data = localStorage.getItem('ferreteria_alertas');
+    const data = localStorage.getItem('negocio_alertas');
     if (data) {
       const alertas = JSON.parse(data);
       return alertas.map((a: AlertaStock & { fecha: string }) => ({
@@ -198,7 +198,7 @@ export const storage = {
 
   saveAlertas: (alertas: AlertaStock[]): void => {
     if (typeof window === 'undefined') return;
-    localStorage.setItem('ferreteria_alertas', JSON.stringify(alertas));
+    localStorage.setItem('negocio_alertas', JSON.stringify(alertas));
   },
 
   // ==================== LIMPIAR DATOS ====================
@@ -208,14 +208,14 @@ export const storage = {
     localStorage.removeItem('contabilidad_clientes');
     localStorage.removeItem('contabilidad_transacciones');
     localStorage.removeItem('contabilidad_facturas');
-    // Nuevos datos de ferretería
-    localStorage.removeItem('ferreteria_productos');
-    localStorage.removeItem('ferreteria_categorias');
-    localStorage.removeItem('ferreteria_proveedores');
-    localStorage.removeItem('ferreteria_ventas');
-    localStorage.removeItem('ferreteria_compras');
-    localStorage.removeItem('ferreteria_movimientos_stock');
-    localStorage.removeItem('ferreteria_alertas');
+    // Datos del negocio
+    localStorage.removeItem('negocio_productos');
+    localStorage.removeItem('negocio_categorias');
+    localStorage.removeItem('negocio_proveedores');
+    localStorage.removeItem('negocio_ventas');
+    localStorage.removeItem('negocio_compras');
+    localStorage.removeItem('negocio_movimientos_stock');
+    localStorage.removeItem('negocio_alertas');
   },
 
   // ==================== DATOS DE DEMO ====================
@@ -226,70 +226,70 @@ export const storage = {
     const existingProducts = storage.getProductos();
     if (existingProducts.length > 0) return;
     
-    // Crear categorías de demo
+    // Crear categorías de demo genéricas
     const categorias: Categoria[] = [
       {
         id: 'cat-1',
-        nombre: 'Herramientas Manuales',
-        descripcion: 'Martillos, destornilladores, llaves',
-        icono: '🔧',
+        nombre: 'Categoría Principal',
+        descripcion: 'Categoría principal de productos',
+        icono: '📦',
         activa: true,
         fechaCreacion: new Date()
       },
       {
         id: 'cat-2',
-        nombre: 'Tornillos y Fijaciones',
-        descripcion: 'Tornillos, tuercas, arandelas',
-        icono: '🔩',
+        nombre: 'Categoría Secundaria',
+        descripcion: 'Segunda categoría de productos',
+        icono: '📋',
         activa: true,
         fechaCreacion: new Date()
       },
       {
         id: 'cat-3',
-        nombre: 'Pinturas',
-        descripcion: 'Pinturas, barnices, pinceles',
-        icono: '🎨',
+        nombre: 'Servicios',
+        descripcion: 'Productos y servicios adicionales',
+        icono: '🛠️',
         activa: true,
         fechaCreacion: new Date()
       }
     ];
     
-    // Crear proveedores de demo
+    // Crear proveedores de demo genéricos
     const proveedores: Proveedor[] = [
       {
         id: 'prov-1',
-        nombre: 'Ferreteria Central S.A.',
+        nombre: 'Proveedor Principal S.A.',
         contacto: 'Juan Pérez',
-        telefono: '+34 912 345 678',
-        email: 'ventas@ferreteriacentral.es',
-        direccion: 'Calle Mayor 123, Madrid',
-        cuit: 'B12345678',
+        telefono: '+54 11 1234 5678',
+        email: 'ventas@proveedorprincipal.com.ar',
+        direccion: 'Av. Principal 123, Buenos Aires',
+        cuit: '20-12345678-9',
         activo: true,
         fechaCreacion: new Date()
       },
       {
         id: 'prov-2',
-        nombre: 'Pinturas y Más',
+        nombre: 'Distribuidora Comercial',
         contacto: 'María González',
-        telefono: '+34 913 456 789',
-        email: 'info@pinturasmas.es',
+        telefono: '+54 11 2345 6789',
+        email: 'info@distribuidora.com.ar',
         activo: true,
         fechaCreacion: new Date()
       }
     ];
     
-    // Crear productos de demo
+    // Crear productos de demo genéricos
     const productos: Producto[] = [
       {
         id: 'prod-1',
-        codigo: 'MART001',
-        nombre: 'Martillo de Carpintero 500g',
-        descripcion: 'Martillo profesional con mango de madera',
+        codigo: 'PROD001',
+        nombre: 'Producto Ejemplo 1',
+        descripcion: 'Descripción del producto de ejemplo',
         categoriaId: 'cat-1',
         proveedorId: 'prov-1',
-        precioCompra: 12.50,
-        precioVenta: 18.90,
-        margenGanancia: 51.2,
+        precioCompra: 100.00,
+        precioVenta: 150.00,
+        margenGanancia: 50.0,
         stock: 25,
         stockMinimo: 5,
         unidadMedida: 'unidad',
@@ -300,17 +300,17 @@ export const storage = {
       },
       {
         id: 'prod-2',
-        codigo: 'TORN001',
-        nombre: 'Tornillos Autorroscantes 4x40mm',
-        descripcion: 'Caja de 100 unidades',
+        codigo: 'PROD002',
+        nombre: 'Producto Ejemplo 2',
+        descripcion: 'Segundo producto de ejemplo',
         categoriaId: 'cat-2',
         proveedorId: 'prov-1',
-        precioCompra: 3.20,
-        precioVenta: 5.95,
-        margenGanancia: 85.9,
-        stock: 50,
+        precioCompra: 50.00,
+        precioVenta: 75.00,
+        margenGanancia: 50.0,
+        stock: 30,
         stockMinimo: 10,
-        unidadMedida: 'caja',
+        unidadMedida: 'unidad',
         ubicacion: 'B2-C1',
         activo: true,
         fechaCreacion: new Date(),
@@ -318,17 +318,17 @@ export const storage = {
       },
       {
         id: 'prod-3',
-        codigo: 'PINT001',
-        nombre: 'Pintura Plástica Blanca 4L',
-        descripcion: 'Pintura interior lavable',
+        codigo: 'PROD003',
+        nombre: 'Producto Ejemplo 3',
+        descripcion: 'Tercer producto de ejemplo',
         categoriaId: 'cat-3',
         proveedorId: 'prov-2',
-        precioCompra: 15.80,
-        precioVenta: 24.50,
-        margenGanancia: 55.1,
-        stock: 8,
+        precioCompra: 200.00,
+        precioVenta: 300.00,
+        margenGanancia: 50.0,
+        stock: 15,
         stockMinimo: 5,
-        unidadMedida: 'litro',
+        unidadMedida: 'unidad',
         ubicacion: 'C1-D2',
         activo: true,
         fechaCreacion: new Date(),
@@ -348,15 +348,17 @@ export const generateId = (): string => {
   return Date.now().toString(36) + Math.random().toString(36).substr(2);
 };
 
-// Formatear moneda (cambiado a pesos argentinos para ferretería)
+// Formatear moneda en pesos argentinos
 export const formatCurrency = (amount: number): string => {
   return new Intl.NumberFormat('es-AR', {
     style: 'currency',
-    currency: 'ARS'
+    currency: 'ARS',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
   }).format(amount);
 };
 
-// Formatear número sin moneda
+// Formatear número sin moneda (formato argentino)
 export const formatNumber = (amount: number, decimals: number = 2): string => {
   return new Intl.NumberFormat('es-AR', {
     minimumFractionDigits: decimals,
@@ -364,16 +366,45 @@ export const formatNumber = (amount: number, decimals: number = 2): string => {
   }).format(amount);
 };
 
-// Formatear fecha
+// Formatear fecha en formato argentino (DD/MM/YYYY)
 export const formatDate = (date: Date): string => {
-  return new Intl.DateTimeFormat('es-ES', {
+  return new Intl.DateTimeFormat('es-AR', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit'
   }).format(date);
 };
 
-// Formatear fecha para input
+// Formatear fecha con hora (formato argentino)
+export const formatDateTime = (date: Date): string => {
+  return new Intl.DateTimeFormat('es-AR', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(date);
+};
+
+// Formatear fecha para input (YYYY-MM-DD)
 export const formatDateForInput = (date: Date): string => {
   return date.toISOString().split('T')[0];
+};
+
+// Formatear mes y año (ej: "Enero 2024")
+export const formatMonthYear = (date: Date): string => {
+  return new Intl.DateTimeFormat('es-AR', {
+    year: 'numeric',
+    month: 'long'
+  }).format(date);
+};
+
+// Formatear período contable (ej: "Enero - Febrero 2024")
+export const formatPeriodo = (fechaDesde: Date, fechaHasta: Date): string => {
+  const desde = formatMonthYear(fechaDesde);
+  const hasta = formatMonthYear(fechaHasta);
+  if (desde === hasta) {
+    return desde;
+  }
+  return `${desde} - ${hasta}`;
 };

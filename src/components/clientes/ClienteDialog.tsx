@@ -14,7 +14,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Cliente } from '@/types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Cliente, CondicionFiscal } from '@/types';
+import { validarCUIT, formatearCUIT, obtenerDescripcionCondicionFiscal } from '@/lib/fiscal';
 
 interface ClienteDialogProps {
   isOpen: boolean;
@@ -30,6 +32,10 @@ export default function ClienteDialog({ isOpen, onClose, client }: ClienteDialog
     email: '',
     telefono: '',
     direccion: '',
+    cuit: '',
+    condicionFiscal: 'consumidor_final' as CondicionFiscal,
+    limiteCredito: '',
+    descuentoHabitual: '',
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -42,6 +48,10 @@ export default function ClienteDialog({ isOpen, onClose, client }: ClienteDialog
         email: client.email,
         telefono: client.telefono,
         direccion: client.direccion,
+        cuit: client.cuit || '',
+        condicionFiscal: client.condicionFiscal || 'consumidor_final',
+        limiteCredito: client.limiteCredito?.toString() || '',
+        descuentoHabitual: client.descuentoHabitual?.toString() || '',
       });
     } else {
       // Resetear formulario para nuevo cliente
@@ -50,6 +60,10 @@ export default function ClienteDialog({ isOpen, onClose, client }: ClienteDialog
         email: '',
         telefono: '',
         direccion: '',
+        cuit: '',
+        condicionFiscal: 'consumidor_final',
+        limiteCredito: '',
+        descuentoHabitual: '',
       });
     }
     setErrors({});
@@ -72,6 +86,14 @@ export default function ClienteDialog({ isOpen, onClose, client }: ClienteDialog
       newErrors.telefono = 'El teléfono es requerido';
     }
 
+    // Validar CUIT si está presente
+    if (formData.cuit.trim()) {
+      const validacionCUIT = validarCUIT(formData.cuit);
+      if (!validacionCUIT.valido) {
+        newErrors.cuit = validacionCUIT.error || 'CUIT inválido';
+      }
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -88,6 +110,10 @@ export default function ClienteDialog({ isOpen, onClose, client }: ClienteDialog
       email: formData.email.trim(),
       telefono: formData.telefono.trim(),
       direccion: formData.direccion.trim(),
+      cuit: formData.cuit.trim() || undefined,
+      condicionFiscal: formData.condicionFiscal,
+      limiteCredito: formData.limiteCredito ? parseFloat(formData.limiteCredito) : undefined,
+      descuentoHabitual: formData.descuentoHabitual ? parseFloat(formData.descuentoHabitual) : undefined,
       activo: true,
     };
 
@@ -166,7 +192,7 @@ export default function ClienteDialog({ isOpen, onClose, client }: ClienteDialog
               id="telefono"
               value={formData.telefono}
               onChange={(e) => handleChange('telefono', e.target.value)}
-              placeholder="Ej: +34 123 456 789"
+              placeholder="Ej: +54 11 1234-5678"
               className={errors.telefono ? 'border-destructive' : ''}
             />
             {errors.telefono && (
@@ -181,9 +207,91 @@ export default function ClienteDialog({ isOpen, onClose, client }: ClienteDialog
               id="direccion"
               value={formData.direccion}
               onChange={(e) => handleChange('direccion', e.target.value)}
-              placeholder="Ej: Calle Principal 123, 28001 Madrid"
+              placeholder="Ej: Av. Corrientes 1234, CABA"
               rows={3}
             />
+          </div>
+
+          {/* CUIT */}
+          <div className="space-y-2">
+            <Label htmlFor="cuit">CUIT/CUIL</Label>
+            <Input
+              id="cuit"
+              value={formData.cuit}
+              onChange={(e) => {
+                const valor = e.target.value.replace(/[-\s]/g, '');
+                const formateado = valor.length === 11 ? formatearCUIT(valor) : valor;
+                handleChange('cuit', formateado);
+              }}
+              placeholder="Ej: 20-12345678-9"
+              className={errors.cuit ? 'border-destructive' : ''}
+              maxLength={13}
+            />
+            {errors.cuit && (
+              <p className="text-sm text-destructive">{errors.cuit}</p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Formato: XX-XXXXXXXX-X
+            </p>
+          </div>
+
+          {/* Condición Fiscal */}
+          <div className="space-y-2">
+            <Label htmlFor="condicionFiscal">Condición Fiscal</Label>
+            <Select
+              value={formData.condicionFiscal}
+              onValueChange={(value) => handleChange('condicionFiscal', value)}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="responsable_inscripto">
+                  {obtenerDescripcionCondicionFiscal('responsable_inscripto')}
+                </SelectItem>
+                <SelectItem value="monotributista">
+                  {obtenerDescripcionCondicionFiscal('monotributista')}
+                </SelectItem>
+                <SelectItem value="consumidor_final">
+                  {obtenerDescripcionCondicionFiscal('consumidor_final')}
+                </SelectItem>
+                <SelectItem value="exento">
+                  {obtenerDescripcionCondicionFiscal('exento')}
+                </SelectItem>
+                <SelectItem value="no_responsable">
+                  {obtenerDescripcionCondicionFiscal('no_responsable')}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Límite de Crédito y Descuento */}
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="limiteCredito">Límite de Crédito ($)</Label>
+              <Input
+                id="limiteCredito"
+                type="number"
+                step="0.01"
+                min="0"
+                value={formData.limiteCredito}
+                onChange={(e) => handleChange('limiteCredito', e.target.value)}
+                placeholder="0.00"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="descuentoHabitual">Descuento Habitual (%)</Label>
+              <Input
+                id="descuentoHabitual"
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                value={formData.descuentoHabitual}
+                onChange={(e) => handleChange('descuentoHabitual', e.target.value)}
+                placeholder="0"
+              />
+            </div>
           </div>
 
           <DialogFooter>

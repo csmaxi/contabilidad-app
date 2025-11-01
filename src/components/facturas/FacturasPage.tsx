@@ -83,32 +83,32 @@ export default function FacturasPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Facturas</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold">Facturas</h1>
+          <p className="text-sm sm:text-base text-muted-foreground">
             Gestiona todas tus facturas y cobros
           </p>
         </div>
-        <Button onClick={() => setIsDialogOpen(true)}>
+        <Button onClick={() => setIsDialogOpen(true)} className="w-full sm:w-auto">
           <Plus className="h-4 w-4 mr-2" />
           Nueva Factura
         </Button>
       </div>
 
       {/* Resumen */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 grid-cols-2 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-blue-600">
+            <CardTitle className="text-xs sm:text-sm font-medium text-blue-600">
               Total Facturas
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totales.todas}</div>
-            <p className="text-xs text-muted-foreground">
+            <div className="text-xl sm:text-2xl font-bold">{totales.todas}</div>
+            <p className="text-xs text-muted-foreground truncate">
               Facturado: {formatCurrency(totales.montoTotal)}
             </p>
           </CardContent>
@@ -116,13 +116,13 @@ export default function FacturasPage() {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-yellow-600">
+            <CardTitle className="text-xs sm:text-sm font-medium text-yellow-600">
               Pendientes
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-yellow-600">{totales.pendientes}</div>
-            <p className="text-xs text-muted-foreground">
+            <div className="text-xl sm:text-2xl font-bold text-yellow-600">{totales.pendientes}</div>
+            <p className="text-xs text-muted-foreground truncate">
               Por cobrar: {formatCurrency(totales.montoPendiente)}
             </p>
           </CardContent>
@@ -130,12 +130,12 @@ export default function FacturasPage() {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-green-600">
+            <CardTitle className="text-xs sm:text-sm font-medium text-green-600">
               Pagadas
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">{totales.pagadas}</div>
+            <div className="text-xl sm:text-2xl font-bold text-green-600">{totales.pagadas}</div>
             <p className="text-xs text-muted-foreground">
               Cobradas este mes
             </p>
@@ -144,12 +144,12 @@ export default function FacturasPage() {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-red-600">
+            <CardTitle className="text-xs sm:text-sm font-medium text-red-600">
               Vencidas
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">{totales.vencidas}</div>
+            <div className="text-xl sm:text-2xl font-bold text-red-600">{totales.vencidas}</div>
             <p className="text-xs text-muted-foreground">
               Requieren seguimiento
             </p>
@@ -219,58 +219,60 @@ export default function FacturasPage() {
                 return (
                   <div
                     key={factura.id}
-                    className="flex items-center justify-between p-4 rounded-lg border hover:bg-accent/50 transition-colors"
+                    className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-lg border hover:bg-accent/50 transition-colors"
                   >
-                    <div className="flex items-center space-x-4 flex-1">
-                      <div className="flex flex-col">
-                        <div className="flex items-center space-x-2 mb-1">
-                          <h3 className="font-medium">{factura.numero}</h3>
+                    <div className="flex items-start sm:items-center space-x-4 flex-1 min-w-0">
+                      <div className="flex flex-col min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                          <h3 className="font-medium text-sm sm:text-base">{factura.numero}</h3>
                           <Badge className={getStatusColor(isVencida ? 'vencida' : factura.estado)}>
                             {getStatusLabel(isVencida ? 'vencida' : factura.estado)}
                           </Badge>
                         </div>
                         
-                        <div className="flex items-center space-x-4 text-sm text-muted-foreground">
-                          <span>Cliente: {cliente?.nombre || 'Cliente eliminado'}</span>
-                          <span>Fecha: {formatDate(factura.fecha)}</span>
-                          <span>Vencimiento: {formatDate(factura.fechaVencimiento)}</span>
-                          <span>{factura.items.length} item{factura.items.length !== 1 ? 's' : ''}</span>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-muted-foreground">
+                          <span className="truncate">Cliente: {cliente?.nombre || 'Cliente eliminado'}</span>
+                          <span className="whitespace-nowrap">Fecha: {formatDate(factura.fecha)}</span>
+                          <span className="whitespace-nowrap hidden sm:inline">Vencimiento: {formatDate(factura.fechaVencimiento)}</span>
+                          <span className="whitespace-nowrap">{factura.items.length} item{factura.items.length !== 1 ? 's' : ''}</span>
                         </div>
                       </div>
                     </div>
                     
-                    <div className="flex items-center space-x-4">
-                      <div className="text-right">
-                        <div className="text-lg font-semibold">
+                    <div className="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto">
+                      <div className="text-left sm:text-right">
+                        <div className="text-base sm:text-lg font-semibold">
                           {formatCurrency(factura.total)}
                         </div>
-                        <div className="text-sm text-muted-foreground">
+                        <div className="text-xs sm:text-sm text-muted-foreground hidden sm:block">
                           Subtotal: {formatCurrency(factura.subtotal)}
                         </div>
                       </div>
                       
-                      <div className="flex items-center space-x-2">
+                      <div className="flex items-center space-x-1 sm:space-x-2">
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => {/* TODO: Ver factura */}}
+                          className="h-8 w-8 p-0"
                         >
-                          <Eye className="h-4 w-4" />
+                          <Eye className="h-3 w-3 sm:h-4 sm:w-4" />
                         </Button>
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => handleEdit(factura)}
+                          className="h-8 w-8 p-0"
                         >
-                          <Pencil className="h-4 w-4" />
+                          <Pencil className="h-3 w-3 sm:h-4 sm:w-4" />
                         </Button>
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDelete(factura.id)}
-                          className="text-destructive hover:text-destructive"
+                          className="text-destructive hover:text-destructive h-8 w-8 p-0"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
                         </Button>
                       </div>
                     </div>

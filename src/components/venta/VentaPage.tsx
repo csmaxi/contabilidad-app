@@ -3,37 +3,14 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { formatCurrency, formatDate } from '@/lib/storage';
-import { ShoppingBag, Plus, Package, Search, Users, Trash2, Eye, CreditCard } from 'lucide-react';
-
-const Button = ({ onClick, children, variant = "primary", className = "" }: {
-  onClick: () => void;
-  children: React.ReactNode;
-  variant?: "primary" | "secondary" | "danger";
-  className?: string;
-}) => {
-  const baseClass = "px-4 py-2 font-bold border-2 transition-all duration-200";
-  const variantClass = variant === "primary" ? "bg-gray-900 text-white border-gray-900 hover:bg-gray-700" :
-                     variant === "secondary" ? "bg-white text-gray-900 border-gray-900 hover:bg-gray-100" :
-                     "bg-white text-red-600 border-red-600 hover:bg-red-50";
-  
-  return (
-    <button
-      onClick={onClick}
-      className={`${baseClass} ${variantClass} ${className}`}
-    >
-      {children}
-    </button>
-  );
-};
-
-const Card = ({ children, className = "" }: {
-  children: React.ReactNode;
-  className?: string;
-}) => (
-  <div className={`p-6 border-2 border-gray-300 bg-white shadow-md ${className}`}>
-    {children}
-  </div>
-);
+import { ShoppingBag, Plus, Package, Search, Users, Trash2, Eye, CreditCard, Minus, Download, CheckCircle, XCircle, FileText, Mail, Send } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Label } from '@/components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
 
 export default function VentaPage() {
   const { 
@@ -50,8 +27,10 @@ export default function VentaPage() {
   const [selectedClient, setSelectedClient] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'efectivo' | 'tarjeta' | 'transferencia' | 'cuenta_corriente'>('efectivo');
   const [searchTerm, setSearchTerm] = useState('');
-  const [showHistory, setShowHistory] = useState(false);
+  const [showNewVenta, setShowNewVenta] = useState(false);
+  const [showHistory, setShowHistory] = useState(true);
   const [discount, setDiscount] = useState<number>(0);
+  const [fechaVenta, setFechaVenta] = useState(new Date().toISOString().split('T')[0]);
 
   // Filtrar productos con stock
   const availableProducts = useMemo(() => {
@@ -107,7 +86,7 @@ export default function VentaPage() {
       
       return {
         id: `item-${Date.now()}-${productId}`,
-        productoId,
+        productoId: productId,
         cantidad,
         precioUnitario: producto.precioVenta,
         descuento: 0,
@@ -124,14 +103,14 @@ export default function VentaPage() {
     const nuevaVenta = {
       numero: generarNumeroVenta(),
       clienteId: selectedClient || undefined,
-      fecha: new Date(),
+      fecha: new Date(fechaVenta),
       items: items.filter(item => item !== null) as any,
       subtotal,
       descuentos: descuentoTotal,
       impuestos,
       total,
       metodoPago: paymentMethod,
-      estado: 'completada' as const,
+      estado: paymentMethod === 'cuenta_corriente' ? 'pendiente' as const : 'completada' as const,
       observaciones: `Venta realizada - ${paymentMethod}`
     };
 
@@ -139,7 +118,69 @@ export default function VentaPage() {
     setSelectedItems({});
     setSelectedClient('');
     setDiscount(0);
+    setFechaVenta(new Date().toISOString().split('T')[0]);
+    setShowNewVenta(false);
     alert('¡Venta registrada exitosamente!');
+  };
+
+  const handleMarkAsPaid = (ventaId: string) => {
+    const venta = ventas.find(v => v.id === ventaId);
+    if (!venta) return;
+    
+    // Actualizar estado de venta (si existe método updateVenta en el contexto)
+    if (venta.estado === 'pendiente') {
+      alert('Funcionalidad de actualización de venta pendiente de implementar');
+    }
+  };
+
+  const handleDownloadComprobante = (ventaId: string) => {
+    const venta = ventas.find(v => v.id === ventaId);
+    if (!venta) return;
+    
+    const cliente = venta.clienteId ? getClienteById(venta.clienteId) : null;
+    const contenido = `
+COMPROBANTE DE VENTA
+Número: ${venta.numero}
+Fecha: ${formatDate(venta.fecha)}
+Cliente: ${cliente?.nombre || 'Cliente ocasional'}
+
+Items:
+${venta.items.map(item => {
+  const producto = productos.find(p => p.id === item.productoId);
+  return `- ${producto?.nombre || 'Producto'} x${item.cantidad} = ${formatCurrency(item.total)}`;
+}).join('\n')}
+
+Subtotal: ${formatCurrency(venta.subtotal)}
+Descuentos: ${formatCurrency(venta.descuentos)}
+IVA (21%): ${formatCurrency(venta.impuestos)}
+Total: ${formatCurrency(venta.total)}
+Método de pago: ${venta.metodoPago}
+    `;
+    
+    const blob = new Blob([contenido], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `venta-${venta.numero}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleSendEmail = (ventaId: string) => {
+    const venta = ventas.find(v => v.id === ventaId);
+    if (!venta) return;
+    
+    const cliente = venta.clienteId ? getClienteById(venta.clienteId) : null;
+    if (!cliente?.email) {
+      alert('El cliente no tiene email registrado');
+      return;
+    }
+    
+    // Simular envío de email
+    const subject = `Comprobante de Venta ${venta.numero}`;
+    const body = `Estimado/a ${cliente.nombre},\n\nAdjunto el comprobante de su venta N° ${venta.numero} por un total de ${formatCurrency(venta.total)}.\n\nGracias por su compra.`;
+    
+    window.location.href = `mailto:${cliente.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
 
   const handleDeleteVenta = (ventaId: string) => {
@@ -158,326 +199,344 @@ export default function VentaPage() {
   const impuestos = subtotalConDescuento * 0.21;
   const totalVenta = subtotalConDescuento + impuestos;
 
-  const ventasStats = {
-    hoy: ventas.filter(v => {
-      const fecha = new Date(v.fecha);
-      const hoy = new Date();
-      return fecha.toDateString() === hoy.toDateString();
-    }).reduce((sum, v) => sum + v.total, 0),
-    mes: ventas.filter(v => {
-      const fecha = new Date(v.fecha);
-      const hoy = new Date();
-      return fecha.getMonth() === hoy.getMonth() && fecha.getFullYear() === hoy.getFullYear();
-    }).reduce((sum, v) => sum + v.total, 0),
-    total: ventas.reduce((sum, v) => sum + v.total, 0),
-    cantidad: ventas.length
-  };
-
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="text-center border-b-2 border-gray-300 pb-6">
-        <div className="flex items-center justify-center gap-4 mb-4">
-          <ShoppingBag className="h-12 w-12 text-gray-600" />
-          <h1 className="text-4xl font-bold text-gray-900 font-mono">
-            GESTIÓN DE VENTAS
-          </h1>
-        </div>
-        <p className="text-lg text-gray-600 font-mono">
-          Punto de venta, clientes y control de ingresos
-        </p>
-      </div>
-
-      {/* Estadísticas de Ventas */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <div className="p-4 border-2 border-gray-300 bg-white text-center">
-          <div className="text-2xl font-bold text-gray-900 font-mono">
-            {formatCurrency(ventasStats.hoy)}
+      <div className="pb-6 border-b border-border">
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <div>
+            <h1 className="text-3xl font-semibold text-foreground">
+              Ventas
+            </h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Registra y haz seguimiento de ventas o facturación
+            </p>
           </div>
-          <p className="text-gray-600">Ventas Hoy</p>
-        </div>
-        <div className="p-4 border-2 border-gray-300 bg-white text-center">
-          <div className="text-2xl font-bold text-gray-900 font-mono">
-            {formatCurrency(ventasStats.mes)}
-          </div>
-          <p className="text-gray-600">Ventas del Mes</p>
-        </div>
-        <div className="p-4 border-2 border-gray-300 bg-white text-center">
-          <div className="text-2xl font-bold text-gray-900 font-mono">
-            {ventasStats.cantidad}
-          </div>
-          <p className="text-gray-600">Total Ventas</p>
-        </div>
-        <div className="p-4 border-2 border-gray-300 bg-white text-center">
-          <div className="text-2xl font-bold text-gray-900 font-mono">
-            {ventasStats.cantidad > 0 ? formatCurrency(ventasStats.total / ventasStats.cantidad) : '$0'}
-          </div>
-          <p className="text-gray-600">Ticket Promedio</p>
+          <Button onClick={() => setShowNewVenta(!showNewVenta)} size="lg" className="bg-primary hover:bg-primary/90">
+            <Plus className="h-5 w-5 mr-2" />
+            Nueva Venta
+          </Button>
         </div>
       </div>
 
-      {/* Controles */}
-      <div className="flex gap-4">
-        <Button onClick={() => setShowHistory(!showHistory)}>
-          {showHistory ? 'Ocultar' : 'Ver'} Historial de Ventas
-        </Button>
-        <Button onClick={() => setSelectedItems({})} variant="secondary">
-          Limpiar Carrito
-        </Button>
-      </div>
-
-      {/* Punto de Venta */}
-      <Card>
-        <h3 className="text-2xl font-bold mb-6 text-center text-gray-900 font-mono">
-          PUNTO DE VENTA
-        </h3>
-        
-        {/* Configuración de Venta */}
-        <div className="grid gap-4 md:grid-cols-3 mb-6">
-          <div>
-            <label className="block font-bold mb-2 text-gray-800">Cliente (Opcional):</label>
-            <select
-              value={selectedClient}
-              onChange={(e) => setSelectedClient(e.target.value)}
-              className="w-full p-3 border-2 border-gray-300 bg-white"
-            >
-              <option value="">Cliente ocasional</option>
-              {clientes.filter(c => c.activo).map((cliente) => (
-                <option key={cliente.id} value={cliente.id}>
-                  {cliente.nombre}
-                </option>
-              ))}
-            </select>
-          </div>
-          
-          <div>
-            <label className="block font-bold mb-2 text-gray-800">Método de Pago:</label>
-            <select
-              value={paymentMethod}
-              onChange={(e) => setPaymentMethod(e.target.value as any)}
-              className="w-full p-3 border-2 border-gray-300 bg-white"
-            >
-              <option value="efectivo">Efectivo</option>
-              <option value="tarjeta">Tarjeta</option>
-              <option value="transferencia">Transferencia</option>
-              <option value="cuenta_corriente">Cuenta Corriente</option>
-            </select>
-          </div>
-          
-          <div>
-            <label className="block font-bold mb-2 text-gray-800">Descuento (%):</label>
-            <input
-              type="number"
-              min="0"
-              max="100"
-              value={discount}
-              onChange={(e) => setDiscount(Number(e.target.value))}
-              className="w-full p-3 border-2 border-gray-300 bg-white"
-              placeholder="0"
-            />
-          </div>
-        </div>
-
-        {/* Búsqueda de Productos */}
-        <div className="mb-6">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Buscar productos..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 p-3 border-2 border-gray-300"
-            />
-          </div>
-        </div>
-
-        {/* Carrito de Venta */}
-        {Object.keys(selectedItems).length > 0 && (
-          <div className="mb-6 p-4 border-2 border-gray-400 bg-gray-50">
-            <h4 className="font-bold mb-4 text-gray-900">CARRITO DE VENTA</h4>
-            <div className="space-y-3 mb-4">
-              {Object.entries(selectedItems).map(([productId, cantidad]) => {
-                const producto = productos.find(p => p.id === productId);
-                if (!producto) return null;
-                
-                return (
-                  <div key={productId} className="flex items-center justify-between p-3 border border-gray-300 bg-white">
-                    <div>
-                      <span className="font-bold text-gray-900">{producto.nombre}</span>
-                      <span className="text-sm ml-2 text-gray-600">
-                        ({formatCurrency(producto.precioVenta)} c/u)
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={() => handleRemoveItem(productId)}
-                        className="w-8 h-8 border border-gray-400 bg-white text-gray-900 font-bold"
-                      >
-                        -
-                      </button>
-                      <span className="font-bold text-lg text-gray-900 min-w-[2rem] text-center">
-                        {cantidad}
-                      </span>
-                      <button
-                        onClick={() => handleAddItem(productId)}
-                        className="w-8 h-8 border border-gray-400 bg-white text-gray-900 font-bold"
-                      >
-                        +
-                      </button>
-                      <span className="font-bold ml-4 text-gray-900 min-w-[5rem] text-right">
-                        {formatCurrency(producto.precioVenta * cantidad)}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            
-            {/* Resumen de Venta */}
-            <div className="border-t pt-4 border-gray-300 space-y-2">
-              <div className="flex justify-between text-lg">
-                <span className="text-gray-700">Subtotal:</span>
-                <span className="font-bold text-gray-900 font-mono">{formatCurrency(subtotal)}</span>
-              </div>
-              {discount > 0 && (
-                <div className="flex justify-between text-lg">
-                  <span className="text-gray-700">Descuento ({discount}%):</span>
-                  <span className="font-bold text-gray-900 font-mono">-{formatCurrency(descuentoTotal)}</span>
-                </div>
-              )}
-              <div className="flex justify-between text-lg">
-                <span className="text-gray-700">IVA (21%):</span>
-                <span className="font-bold text-gray-900 font-mono">{formatCurrency(impuestos)}</span>
-              </div>
-              <div className="flex justify-between text-2xl border-t pt-2 border-gray-300">
-                <span className="font-bold text-gray-900">TOTAL:</span>
-                <span className="font-bold text-gray-900 font-mono">{formatCurrency(totalVenta)}</span>
-              </div>
-            </div>
-            
-            <div className="text-center mt-6">
-              <Button onClick={handleCreateVenta}>
-                REGISTRAR VENTA
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Lista de Productos Disponibles */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {availableProducts.map((producto) => (
-            <div key={producto.id} className="p-4 border-2 border-gray-300 bg-white">
-              <div className="flex items-center gap-2 mb-2">
-                <Package className="h-5 w-5 text-gray-600" />
-                <h4 className="font-bold text-gray-900">{producto.nombre}</h4>
-              </div>
-              <p className="text-sm mb-2 text-gray-600">Código: {producto.codigo}</p>
-              <p className="text-sm mb-2 text-gray-600">Stock: {producto.stock}</p>
-              <p className="font-bold text-xl mb-3 text-gray-900 font-mono">
-                {formatCurrency(producto.precioVenta)}
-              </p>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-gray-600">
-                  Margen: {producto.margenGanancia.toFixed(1)}%
-                </span>
-                <button
-                  onClick={() => handleAddItem(producto.id)}
-                  className="px-3 py-1 bg-gray-900 text-white border border-gray-900 font-bold"
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      {/* Gestión de Clientes */}
-      <Card>
-        <h3 className="text-2xl font-bold mb-6 text-center text-gray-900 font-mono">
-          CLIENTES REGISTRADOS
-        </h3>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {clientes.filter(c => c.activo).map((cliente) => {
-            const ventasCliente = ventas.filter(v => v.clienteId === cliente.id);
-            const totalComprado = ventasCliente.reduce((sum, v) => sum + v.total, 0);
-            
-            return (
-              <div key={cliente.id} className="p-4 border-2 border-gray-300 bg-white">
-                <div className="flex items-center gap-2 mb-2">
-                  <Users className="h-5 w-5 text-gray-600" />
-                  <h4 className="font-bold text-gray-900">{cliente.nombre}</h4>
-                </div>
-                <p className="text-sm text-gray-600 mb-1">{cliente.email}</p>
-                <p className="text-sm text-gray-600 mb-2">{cliente.telefono}</p>
-                <div className="text-sm text-gray-600 space-y-1">
-                  <div>Compras: {ventasCliente.length}</div>
-                  <div className="font-bold">Total: {formatCurrency(totalComprado)}</div>
-                </div>
-                <button
-                  onClick={() => setSelectedClient(cliente.id)}
-                  className="mt-2 w-full px-3 py-1 bg-gray-900 text-white border border-gray-900 text-sm"
-                >
-                  Seleccionar
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </Card>
-
-      {/* Historial de Ventas */}
+      {/* Listado de Ventas */}
       {showHistory && (
         <Card>
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-2xl font-bold text-gray-900 font-mono">
-              HISTORIAL DE VENTAS
-            </h3>
-            <Button onClick={() => setShowHistory(false)} variant="secondary">
-              Ocultar
+          <CardHeader>
+            <CardTitle>Listado de Ventas</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {ventas.length === 0 ? (
+              <div className="text-center py-12">
+                <p className="text-muted-foreground mb-4">
+                  No hay ventas registradas aún
+                </p>
+                <Button onClick={() => setShowNewVenta(true)}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Crear Primera Venta
+                </Button>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Fecha</TableHead>
+                      <TableHead>Cliente</TableHead>
+                      <TableHead className="text-right">Total</TableHead>
+                      <TableHead className="text-center">Estado</TableHead>
+                      <TableHead className="text-center">Acciones</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {ventas.slice().reverse().map((venta) => {
+                      const cliente = venta.clienteId ? getClienteById(venta.clienteId) : null;
+                      const isPaid = venta.estado === 'completada';
+                      return (
+                        <TableRow key={venta.id} className="hover:bg-muted/50">
+                          <TableCell className="font-medium">
+                            {formatDate(venta.fecha)}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Users className="h-4 w-4 text-muted-foreground" />
+                              <span>{cliente?.nombre || 'Cliente ocasional'}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right font-semibold">
+                            {formatCurrency(venta.total)}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Badge variant={isPaid ? 'default' : 'secondary'}>
+                              {isPaid ? 'Cobrado' : 'Pendiente'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center justify-center gap-2">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleMarkAsPaid(venta.id)}
+                                disabled={isPaid}
+                                title="Marcar como cobrado"
+                              >
+                                <CheckCircle className={cn("h-4 w-4", isPaid ? "text-green-600" : "text-muted-foreground")} />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleDownloadComprobante(venta.id)}
+                                title="Emitir factura/comprobante"
+                              >
+                                <FileText className="h-4 w-4 text-muted-foreground" />
+                              </Button>
+                              {cliente?.email && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleSendEmail(venta.id)}
+                                  title="Enviar por email"
+                                >
+                                  <Mail className="h-4 w-4 text-muted-foreground" />
+                                </Button>
+                              )}
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleDeleteVenta(venta.id)}
+                                title="Eliminar"
+                              >
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Nueva Venta */}
+      {showNewVenta && (
+        <Card className="border-primary/20">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle>Nueva Venta</CardTitle>
+            <Button variant="ghost" size="icon" onClick={() => setShowNewVenta(false)}>
+              <XCircle className="h-5 w-5" />
             </Button>
           </div>
-          
-          {ventas.length === 0 ? (
-            <p className="text-center text-lg text-gray-600">
-              No hay ventas registradas
-            </p>
-          ) : (
-            <div className="space-y-4">
-              {ventas.slice().reverse().map((venta) => {
-                const cliente = venta.clienteId ? getClienteById(venta.clienteId) : null;
-                return (
-                  <div 
-                    key={venta.id}
-                    className="flex items-center justify-between p-4 border border-gray-300 bg-gray-50"
-                  >
-                    <div className="flex-1">
-                      <div className="flex items-center gap-4 mb-2">
-                        <span className="font-bold text-gray-900">{venta.numero}</span>
-                        <span className="text-sm text-gray-600">{formatDate(venta.fecha)}</span>
-                        <CreditCard className="h-4 w-4 text-gray-600" />
-                        <span className="text-sm text-gray-600">{venta.metodoPago}</span>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Fecha, Cliente, Método de Pago y Descuento */}
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-2">
+              <Label>Fecha</Label>
+              <Input
+                type="date"
+                value={fechaVenta}
+                onChange={(e) => setFechaVenta(e.target.value)}
+                className="w-full"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Cliente (Opcional)</Label>
+              <select
+                value={selectedClient}
+                onChange={(e) => setSelectedClient(e.target.value)}
+                className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-soft transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <option value="">Cliente ocasional</option>
+                {clientes.filter(c => c.activo).map((cliente) => (
+                  <option key={cliente.id} value={cliente.id}>
+                    {cliente.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label>Método de Pago</Label>
+              <select
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value as any)}
+                className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-soft transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <option value="efectivo">Efectivo</option>
+                <option value="tarjeta">Tarjeta</option>
+                <option value="transferencia">Transferencia</option>
+                <option value="cuenta_corriente">Cuenta Corriente</option>
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label>Descuento (%)</Label>
+              <Input
+                type="number"
+                min="0"
+                max="100"
+                value={discount}
+                onChange={(e) => setDiscount(Number(e.target.value))}
+                placeholder="0"
+              />
+            </div>
+          </div>
+
+          {/* Búsqueda de Productos */}
+          <div className="space-y-2">
+            <Label>Buscar productos</Label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <Input
+                type="text"
+                placeholder="Buscar productos..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+          </div>
+
+          {/* Carrito de Venta */}
+          {Object.keys(selectedItems).length > 0 && (
+            <div className="p-6 rounded-lg border border-border bg-muted/30">
+              <h4 className="font-semibold mb-4 text-foreground">Carrito de Venta</h4>
+              <div className="space-y-3 mb-4">
+                {Object.entries(selectedItems).map(([productId, cantidad]) => {
+                  const producto = productos.find(p => p.id === productId);
+                  if (!producto) return null;
+                  
+                  return (
+                    <div key={productId} className="flex items-center justify-between p-3 rounded-lg border border-border bg-card">
+                      <div className="flex-1">
+                        <span className="font-medium text-foreground">{producto.nombre}</span>
+                        <span className="text-sm ml-2 text-muted-foreground">
+                          ({formatCurrency(producto.precioVenta)} c/u)
+                        </span>
                       </div>
-                      <div className="text-sm text-gray-600">
-                        {cliente ? `Cliente: ${cliente.nombre}` : 'Cliente ocasional'} | 
-                        {venta.items.length} productos | {formatCurrency(venta.total)}
+                      <div className="flex items-center gap-3">
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={() => handleRemoveItem(productId)}
+                          className="h-8 w-8"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </Button>
+                        <span className="font-semibold text-lg text-foreground min-w-[2rem] text-center">
+                          {cantidad}
+                        </span>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={() => handleAddItem(productId)}
+                          className="h-8 w-8"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </Button>
+                        <span className="font-semibold ml-4 text-foreground min-w-[5rem] text-right">
+                          {formatCurrency(producto.precioVenta * cantidad)}
+                        </span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Button variant="secondary">
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                      <Button onClick={() => handleDeleteVenta(venta.id)} variant="danger">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
+                  );
+                })}
+              </div>
+              
+              {/* Resumen de Venta */}
+              <div className="border-t border-border pt-4 space-y-2">
+                <div className="flex justify-between text-base">
+                  <span className="text-muted-foreground">Subtotal:</span>
+                  <span className="font-semibold text-foreground">{formatCurrency(subtotal)}</span>
+                </div>
+                {discount > 0 && (
+                  <div className="flex justify-between text-base">
+                    <span className="text-muted-foreground">Descuento ({discount}%):</span>
+                    <span className="font-semibold text-foreground text-green-600">-{formatCurrency(descuentoTotal)}</span>
                   </div>
-                );
-              })}
+                )}
+                <div className="flex justify-between text-base">
+                  <span className="text-muted-foreground">IVA (21%):</span>
+                  <span className="font-semibold text-foreground">{formatCurrency(impuestos)}</span>
+                </div>
+                <div className="flex justify-between text-xl border-t border-border pt-3 mt-2">
+                  <span className="font-semibold text-foreground">TOTAL:</span>
+                  <span className="font-semibold text-foreground">{formatCurrency(totalVenta)}</span>
+                </div>
+              </div>
+              
+              <div className="mt-6">
+                <Button onClick={handleCreateVenta} className="w-full" size="lg">
+                  Registrar Venta
+                </Button>
+              </div>
             </div>
           )}
-        </Card>
+
+          {/* Lista de Productos/Servicios */}
+          <div className="space-y-4">
+            <h4 className="font-semibold text-foreground">Productos o Servicios</h4>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Producto/Servicio</TableHead>
+                    <TableHead>Código</TableHead>
+                    <TableHead className="text-center">Stock</TableHead>
+                    <TableHead className="text-right">Precio Unitario</TableHead>
+                    <TableHead className="text-center">Cantidad</TableHead>
+                    <TableHead className="text-center">Acción</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {availableProducts.map((producto) => {
+                    const cantidad = selectedItems[producto.id] || 0;
+                    return (
+                      <TableRow key={producto.id} className="hover:bg-muted/50">
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Package className="h-4 w-4 text-muted-foreground" />
+                            <div>
+                              <p className="font-medium text-foreground">{producto.nombre}</p>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-mono text-sm text-muted-foreground">
+                          {producto.codigo}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <span className="font-semibold text-foreground">{producto.stock}</span>
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-semibold text-foreground">
+                          {formatCurrency(producto.precioVenta)}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          {cantidad > 0 && (
+                            <span className="font-semibold text-foreground">{cantidad}</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleAddItem(producto.id)}
+                          >
+                            <Plus className="h-4 w-4 mr-1" />
+                            Agregar
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
       )}
     </div>
   );

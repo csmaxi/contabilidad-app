@@ -71,16 +71,16 @@ export default function ClientesPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Clientes</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold">Clientes</h1>
+          <p className="text-sm sm:text-base text-muted-foreground">
             Gestiona tu base de datos de clientes
           </p>
         </div>
-        <Button onClick={() => setIsDialogOpen(true)}>
+        <Button onClick={() => setIsDialogOpen(true)} className="w-full sm:w-auto">
           <Plus className="h-4 w-4 mr-2" />
           Nuevo Cliente
         </Button>
@@ -89,40 +89,40 @@ export default function ClientesPage() {
       {/* Resumen */}
       <Card>
         <CardHeader>
-          <CardTitle>Resumen</CardTitle>
+          <CardTitle className="text-lg sm:text-xl">Resumen</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4 md:grid-cols-4">
+          <div className="grid gap-4 grid-cols-2 md:grid-cols-4">
             <div className="text-center">
-              <div className="text-2xl font-bold text-blue-600">
+              <div className="text-xl sm:text-2xl font-bold text-blue-600">
                 {clientes.length}
               </div>
-              <p className="text-sm text-muted-foreground">Total Clientes</p>
+              <p className="text-xs sm:text-sm text-muted-foreground">Total Clientes</p>
             </div>
             <div className="text-center">
-              <div className="text-2xl font-bold text-green-600">
+              <div className="text-xl sm:text-2xl font-bold text-green-600">
                 {clientes.filter(c => {
                   const stats = getClientStats(c.id);
                   return stats.transacciones > 0;
                 }).length}
               </div>
-              <p className="text-sm text-muted-foreground">Clientes Activos</p>
+              <p className="text-xs sm:text-sm text-muted-foreground">Clientes Activos</p>
             </div>
             <div className="text-center">
-              <div className="text-2xl font-bold text-orange-600">
+              <div className="text-xl sm:text-2xl font-bold text-orange-600">
                 {facturas.filter(f => f.estado === 'pendiente').length}
               </div>
-              <p className="text-sm text-muted-foreground">Facturas Pendientes</p>
+              <p className="text-xs sm:text-sm text-muted-foreground">Facturas Pendientes</p>
             </div>
             <div className="text-center">
-              <div className="text-2xl font-bold text-purple-600">
+              <div className="text-xl sm:text-2xl font-bold text-purple-600">
                 {clientes.filter(c => {
                   const oneMonthAgo = new Date();
                   oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
                   return new Date(c.fechaCreacion) > oneMonthAgo;
                 }).length}
               </div>
-              <p className="text-sm text-muted-foreground">Nuevos (30 días)</p>
+              <p className="text-xs sm:text-sm text-muted-foreground">Nuevos (30 días)</p>
             </div>
           </div>
         </CardContent>
@@ -144,7 +144,7 @@ export default function ClientesPage() {
       </Card>
 
       {/* Lista de clientes */}
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
         {filteredClients.length === 0 ? (
           <Card className="col-span-full">
             <CardContent className="pt-6">

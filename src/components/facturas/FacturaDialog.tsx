@@ -14,8 +14,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Factura, ItemFactura } from '@/types';
-import { formatDateForInput, generateId } from '@/lib/storage';
+import { Factura, ItemFactura, TipoComprobante, CondicionFiscal } from '@/types';
+import { formatDateForInput, generateId, formatCurrency } from '@/lib/storage';
+import { obtenerTipoComprobante, calcularIVA, obtenerDescripcionTipoComprobante } from '@/lib/fiscal';
 import { Plus, Trash2 } from 'lucide-react';
 
 interface FacturaDialogProps {
@@ -25,15 +26,21 @@ interface FacturaDialogProps {
 }
 
 export default function FacturaDialog({ isOpen, onClose, invoice }: FacturaDialogProps) {
-  const { addFactura, updateFactura, clientes } = useApp();
+  const { addFactura, updateFactura, clientes, getClienteById } = useApp();
   
   const [formData, setFormData] = useState({
     numero: '',
+    puntoVenta: '1',
+    numeroComprobante: '',
     clienteId: '',
     fecha: formatDateForInput(new Date()),
-    fechaVencimiento: formatDateForInput(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)), // 30 días
-    estado: 'pendiente' as 'pendiente' | 'pagada' | 'vencida',
-    impuestos: '21', // IVA por defecto
+    fechaVencimiento: formatDateForInput(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)),
+    estado: 'pendiente' as 'pendiente' | 'pagada' | 'vencida' | 'anulada',
+    tipoComprobante: 'B' as TipoComprobante,
+    alicuotaIVA: '21',
+    condicionVenta: 'contado' as 'contado' | 'cuenta_corriente' | 'cheque' | 'tarjeta',
+    metodoPago: 'efectivo' as 'efectivo' | 'tarjeta' | 'transferencia' | 'cheque' | 'cuenta_corriente',
+    observaciones: '',
   });
 
   const [items, setItems] = useState<ItemFactura[]>([
@@ -42,16 +49,36 @@ export default function FacturaDialog({ isOpen, onClose, invoice }: FacturaDialo
 
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  // Detectar tipo de comprobante según cliente seleccionado
+  useEffect(() => {
+    if (formData.clienteId) {
+      const cliente = getClienteById(formData.clienteId);
+      if (cliente?.condicionFiscal) {
+        const tipoComprobante = obtenerTipoComprobante(
+          cliente.condicionFiscal,
+          'responsable_inscripto' // Asumimos empresa RI
+        );
+        setFormData(prev => ({ ...prev, tipoComprobante }));
+      }
+    }
+  }, [formData.clienteId, getClienteById]);
+
   // Cargar datos de la factura si estamos editando
   useEffect(() => {
     if (invoice) {
       setFormData({
         numero: invoice.numero,
+        puntoVenta: invoice.puntoVenta?.toString() || '1',
+        numeroComprobante: invoice.numeroComprobante?.toString() || '',
         clienteId: invoice.clienteId,
         fecha: formatDateForInput(new Date(invoice.fecha)),
         fechaVencimiento: formatDateForInput(new Date(invoice.fechaVencimiento)),
         estado: invoice.estado,
-        impuestos: invoice.impuestos.toString(),
+        tipoComprobante: invoice.tipoComprobante,
+        alicuotaIVA: invoice.alicuotaIVA?.toString() || '21',
+        condicionVenta: invoice.condicionVenta,
+        metodoPago: invoice.metodoPago || 'efectivo',
+        observaciones: invoice.observaciones || '',
       });
       setItems(invoice.items);
     } else {
@@ -59,11 +86,17 @@ export default function FacturaDialog({ isOpen, onClose, invoice }: FacturaDialo
       const nextNumber = `FAC-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`;
       setFormData({
         numero: nextNumber,
+        puntoVenta: '1',
+        numeroComprobante: '',
         clienteId: '',
         fecha: formatDateForInput(new Date()),
         fechaVencimiento: formatDateForInput(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)),
         estado: 'pendiente',
-        impuestos: '21',
+        tipoComprobante: 'B',
+        alicuotaIVA: '21',
+        condicionVenta: 'contado',
+        metodoPago: 'efectivo',
+        observaciones: '',
       });
       setItems([
         { id: generateId(), descripcion: '', cantidad: 1, precio: 0, descuento: 0, total: 0 }
@@ -114,20 +147,40 @@ export default function FacturaDialog({ isOpen, onClose, invoice }: FacturaDialo
       return;
     }
 
-    const subtotal = items.reduce((sum, item) => sum + item.total, 0);
-    const impuestosAmount = subtotal * (parseFloat(formData.impuestos) / 100);
-    const total = subtotal + impuestosAmount;
+    const subtotal = items.reduce((sum, item) => {
+      const subtotalItem = item.cantidad * item.precio;
+      return sum + subtotalItem;
+    }, 0);
+    
+    const descuentos = items.reduce((sum, item) => {
+      const subtotalItem = item.cantidad * item.precio;
+      return sum + (subtotalItem * (item.descuento / 100));
+    }, 0);
+    
+    const subtotalConDescuento = subtotal - descuentos;
+    
+    const alicuotaIVA = parseFloat(formData.alicuotaIVA);
+    const calculoIVA = calcularIVA(subtotalConDescuento, formData.tipoComprobante, alicuotaIVA);
 
     const facturaData = {
       numero: formData.numero.trim(),
+      puntoVenta: parseInt(formData.puntoVenta) || 1,
+      numeroComprobante: formData.numeroComprobante ? parseInt(formData.numeroComprobante) : undefined,
+      tipoComprobante: formData.tipoComprobante,
       clienteId: formData.clienteId,
       fecha: new Date(formData.fecha),
       fechaVencimiento: new Date(formData.fechaVencimiento),
       items: items,
-      subtotal,
-      impuestos: impuestosAmount,
-      total,
+      subtotal: subtotalConDescuento,
+      descuentos: descuentos,
+      baseImponible: calculoIVA.baseImponible,
+      importeIVA: calculoIVA.importeIVA,
+      alicuotaIVA: alicuotaIVA,
+      total: calculoIVA.total,
       estado: formData.estado,
+      condicionVenta: formData.condicionVenta,
+      metodoPago: formData.metodoPago,
+      observaciones: formData.observaciones,
     };
 
     if (invoice) {
@@ -156,8 +209,12 @@ export default function FacturaDialog({ isOpen, onClose, invoice }: FacturaDialo
     newItems[index] = { ...newItems[index], [field]: value };
     
     // Recalcular total del item
-    if (field === 'cantidad' || field === 'precio') {
-      newItems[index].total = newItems[index].cantidad * newItems[index].precio;
+    if (field === 'cantidad' || field === 'precio' || field === 'descuento') {
+      const cantidad = typeof newItems[index].cantidad === 'number' ? newItems[index].cantidad : parseFloat(newItems[index].cantidad.toString()) || 1;
+      const precio = typeof newItems[index].precio === 'number' ? newItems[index].precio : parseFloat(newItems[index].precio.toString()) || 0;
+      const descuento = typeof newItems[index].descuento === 'number' ? newItems[index].descuento : parseFloat(newItems[index].descuento.toString()) || 0;
+      const subtotalItem = cantidad * precio;
+      newItems[index].total = subtotalItem - (subtotalItem * descuento / 100);
     }
     
     setItems(newItems);
@@ -178,9 +235,14 @@ export default function FacturaDialog({ isOpen, onClose, invoice }: FacturaDialo
     }
   };
 
+  // Calcular totales según tipo de comprobante
   const subtotal = items.reduce((sum, item) => sum + item.total, 0);
-  const impuestosAmount = subtotal * (parseFloat(formData.impuestos) / 100);
-  const total = subtotal + impuestosAmount;
+  const descuentos = items.reduce((sum, item) => sum + (item.total * (item.descuento / 100)), 0);
+  const subtotalConDescuento = subtotal - descuentos;
+  const alicuotaIVA = parseFloat(formData.alicuotaIVA);
+  const calculoIVA = calcularIVA(subtotalConDescuento, formData.tipoComprobante, alicuotaIVA);
+  
+  const cliente = formData.clienteId ? getClienteById(formData.clienteId) : null;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -226,7 +288,7 @@ export default function FacturaDialog({ isOpen, onClose, invoice }: FacturaDialo
                 <SelectContent>
                   {clientes.map((cliente) => (
                     <SelectItem key={cliente.id} value={cliente.id}>
-                      {cliente.nombre}
+                      {cliente.nombre} {cliente.cuit ? `(${cliente.cuit})` : ''}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -234,10 +296,76 @@ export default function FacturaDialog({ isOpen, onClose, invoice }: FacturaDialo
               {errors.clienteId && (
                 <p className="text-sm text-destructive">{errors.clienteId}</p>
               )}
+              {cliente && (
+                <p className="text-xs text-muted-foreground">
+                  Condición Fiscal: {cliente.condicionFiscal || 'No especificada'}
+                </p>
+              )}
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-3">
+          {/* Información fiscal */}
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+            <div className="space-y-2">
+              <Label htmlFor="tipoComprobante">Tipo Comprobante *</Label>
+              <Select 
+                value={formData.tipoComprobante} 
+                onValueChange={(value) => handleChange('tipoComprobante', value)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="A">Factura A (RI)</SelectItem>
+                  <SelectItem value="B">Factura B (CF/Monotributo)</SelectItem>
+                  <SelectItem value="C">Factura C (Monotributista)</SelectItem>
+                  <SelectItem value="E">Factura E (Exento)</SelectItem>
+                  <SelectItem value="M">Factura M (Simplificada)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="puntoVenta">Punto de Venta</Label>
+              <Input
+                id="puntoVenta"
+                type="number"
+                min="1"
+                value={formData.puntoVenta}
+                onChange={(e) => handleChange('puntoVenta', e.target.value)}
+                placeholder="0001"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="numeroComprobante">Número Comprobante</Label>
+              <Input
+                id="numeroComprobante"
+                type="number"
+                min="1"
+                value={formData.numeroComprobante}
+                onChange={(e) => handleChange('numeroComprobante', e.target.value)}
+                placeholder="00000001"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="alicuotaIVA">Alicuota IVA (%)</Label>
+              <Select 
+                value={formData.alicuotaIVA} 
+                onValueChange={(value) => handleChange('alicuotaIVA', value)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="0">0% (Exento)</SelectItem>
+                  <SelectItem value="10.5">10.5%</SelectItem>
+                  <SelectItem value="21">21% (General)</SelectItem>
+                  <SelectItem value="27">27%</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-2">
               <Label htmlFor="fecha">Fecha *</Label>
               <Input
@@ -267,6 +395,24 @@ export default function FacturaDialog({ isOpen, onClose, invoice }: FacturaDialo
             </div>
 
             <div className="space-y-2">
+              <Label htmlFor="condicionVenta">Condición de Venta</Label>
+              <Select 
+                value={formData.condicionVenta} 
+                onValueChange={(value) => handleChange('condicionVenta', value)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="contado">Contado</SelectItem>
+                  <SelectItem value="cuenta_corriente">Cuenta Corriente</SelectItem>
+                  <SelectItem value="cheque">Cheque</SelectItem>
+                  <SelectItem value="tarjeta">Tarjeta</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
               <Label htmlFor="estado">Estado</Label>
               <Select 
                 value={formData.estado} 
@@ -279,6 +425,7 @@ export default function FacturaDialog({ isOpen, onClose, invoice }: FacturaDialo
                   <SelectItem value="pendiente">Pendiente</SelectItem>
                   <SelectItem value="pagada">Pagada</SelectItem>
                   <SelectItem value="vencida">Vencida</SelectItem>
+                  <SelectItem value="anulada">Anulada</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -300,7 +447,7 @@ export default function FacturaDialog({ isOpen, onClose, invoice }: FacturaDialo
 
             <div className="space-y-3">
               {items.map((item, index) => (
-                <div key={item.id} className="grid gap-2 md:grid-cols-12 items-end p-3 border rounded-lg">
+                <div key={item.id} className="grid gap-2 md:grid-cols-13 items-end p-3 border rounded-lg">
                   <div className="md:col-span-5">
                     <Label className="text-xs">Descripción</Label>
                     <Input
@@ -321,7 +468,7 @@ export default function FacturaDialog({ isOpen, onClose, invoice }: FacturaDialo
                   </div>
                   
                   <div className="md:col-span-2">
-                    <Label className="text-xs">Precio €</Label>
+                    <Label className="text-xs">Precio $</Label>
                     <Input
                       type="number"
                       step="0.01"
@@ -331,12 +478,24 @@ export default function FacturaDialog({ isOpen, onClose, invoice }: FacturaDialo
                     />
                   </div>
                   
-                  <div className="md:col-span-2">
-                    <Label className="text-xs">Total €</Label>
+                  <div className="md:col-span-1">
+                    <Label className="text-xs">Desc. %</Label>
                     <Input
-                      value={item.total.toFixed(2)}
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="100"
+                      value={item.descuento}
+                      onChange={(e) => updateItem(index, 'descuento', parseFloat(e.target.value) || 0)}
+                    />
+                  </div>
+                  
+                  <div className="md:col-span-2">
+                    <Label className="text-xs">Total $</Label>
+                    <Input
+                      value={formatCurrency(item.total)}
                       readOnly
-                      className="bg-muted"
+                      className="bg-muted font-semibold"
                     />
                   </div>
                   
@@ -358,35 +517,59 @@ export default function FacturaDialog({ isOpen, onClose, invoice }: FacturaDialo
           </div>
 
           {/* Totales */}
-          <div className="space-y-4 p-4 bg-muted rounded-lg">
-            <div className="grid gap-2 md:grid-cols-3">
-              <div className="space-y-2">
-                <Label htmlFor="impuestos">IVA %</Label>
-                <Input
-                  id="impuestos"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max="100"
-                  value={formData.impuestos}
-                  onChange={(e) => handleChange('impuestos', e.target.value)}
-                />
-              </div>
-              
+          <div className="space-y-4 p-4 bg-muted rounded-lg border-2 border-gray-300">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-2">
                 <Label>Subtotal</Label>
-                <div className="text-lg font-semibold">
-                  €{subtotal.toFixed(2)}
+                <div className="text-xl font-semibold">
+                  {formatCurrency(subtotal)}
                 </div>
               </div>
               
               <div className="space-y-2">
-                <Label>Total</Label>
-                <div className="text-xl font-bold text-primary">
-                  €{total.toFixed(2)}
+                <Label>Descuentos</Label>
+                <div className="text-lg font-semibold text-red-600">
+                  -{formatCurrency(descuentos)}
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label>Base Imponible</Label>
+                <div className="text-lg font-semibold">
+                  {formatCurrency(calculoIVA.baseImponible)}
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label>IVA ({alicuotaIVA}%)</Label>
+                <div className="text-lg font-semibold text-green-600">
+                  {formatCurrency(calculoIVA.importeIVA)}
                 </div>
               </div>
             </div>
+            
+            <div className="pt-4 border-t-2 border-gray-400">
+              <div className="flex justify-between items-center">
+                <Label className="text-lg font-bold">Total:</Label>
+                <div className="text-2xl font-bold text-primary">
+                  {formatCurrency(calculoIVA.total)}
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground mt-2">
+                Tipo: {obtenerDescripcionTipoComprobante(formData.tipoComprobante)}
+              </p>
+            </div>
+          </div>
+
+          {/* Observaciones */}
+          <div className="space-y-2">
+            <Label htmlFor="observaciones">Observaciones</Label>
+            <Input
+              id="observaciones"
+              value={formData.observaciones}
+              onChange={(e) => handleChange('observaciones', e.target.value)}
+              placeholder="Notas adicionales sobre la factura..."
+            />
           </div>
 
           <DialogFooter>

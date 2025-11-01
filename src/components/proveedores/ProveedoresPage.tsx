@@ -2,27 +2,56 @@
 
 import React, { useState, useMemo } from 'react';
 import { useApp } from '@/contexts/AppContext';
+import { formatCurrency, formatDate } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Plus, Search, Pencil, Trash2, Mail, Phone } from 'lucide-react';
+import { Plus, Search, Pencil, Trash2, Mail, Phone, Building, FileText, Eye } from 'lucide-react';
 import { Proveedor } from '@/types';
 import ProveedorDialog from './ProveedorDialog';
+import { Badge } from '@/components/ui/badge';
 
 export default function ProveedoresPage() {
-  const { proveedores, deleteProveedor, productos } = useApp();
+  const { proveedores, deleteProveedor, productos, compras } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingProvider, setEditingProvider] = useState<Proveedor | null>(null);
+  const [expandedProvider, setExpandedProvider] = useState<string | null>(null);
 
-  // Filtrar proveedores
+  // Filtrar proveedores según el término de búsqueda
   const filteredProviders = useMemo(() => {
-    return proveedores.filter((proveedor) => 
-      proveedor.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      proveedor.contacto.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      proveedor.telefono.includes(searchTerm)
-    ).sort((a, b) => a.nombre.localeCompare(b.nombre));
+    if (!searchTerm.trim()) {
+      return proveedores;
+    }
+    
+    const term = searchTerm.toLowerCase();
+    return proveedores.filter(proveedor => {
+      return (
+        proveedor.nombre.toLowerCase().includes(term) ||
+        proveedor.contacto?.toLowerCase().includes(term) ||
+        proveedor.telefono?.toLowerCase().includes(term) ||
+        proveedor.cuit?.toLowerCase().includes(term) ||
+        proveedor.email?.toLowerCase().includes(term)
+      );
+    });
   }, [proveedores, searchTerm]);
+
+  // Calcular saldo pendiente y compras por proveedor
+  const proveedoresConInfo = useMemo(() => {
+    return filteredProviders.map(proveedor => {
+      const comprasProveedor = compras.filter(c => c.proveedorId === proveedor.id);
+      const comprasPendientes = comprasProveedor.filter(c => c.estado === 'pendiente');
+      const saldoPendiente = comprasPendientes.reduce((sum, c) => sum + c.total, 0);
+      
+      return {
+        ...proveedor,
+        totalCompras: comprasProveedor.length,
+        comprasPendientes: comprasPendientes.length,
+        saldoPendiente,
+        comprasProveedor
+      };
+    });
+  }, [filteredProviders, compras]);
 
   const handleEdit = (proveedor: Proveedor) => {
     setEditingProvider(proveedor);
@@ -50,19 +79,22 @@ export default function ProveedoresPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="border-b border-gray-200 pb-4">
-        <div className="flex items-center justify-between">
+      <div className="pb-6 border-b border-border">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Proveedores</h1>
-            <p className="text-gray-600">
-              Gestiona tu red de proveedores
+            <h1 className="text-3xl font-semibold text-foreground">
+              Proveedores
+            </h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Lista simple de a quién compras
             </p>
           </div>
           <Button 
             onClick={() => setIsDialogOpen(true)}
-            className="bg-blue-600 hover:bg-blue-700"
+            className="bg-primary hover:bg-primary/90 w-full sm:w-auto"
+            size="lg"
           >
             <Plus className="h-4 w-4 mr-2" />
             Nuevo Proveedor
@@ -71,12 +103,12 @@ export default function ProveedoresPage() {
       </div>
 
       {/* Búsqueda */}
-      <Card className="border border-gray-200">
+      <Card className="border border-border">
         <CardContent className="pt-6">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Buscar proveedores..."
+              placeholder="Buscar proveedores por nombre, contacto, teléfono o CUIT..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10"
@@ -86,102 +118,144 @@ export default function ProveedoresPage() {
       </Card>
 
       {/* Lista de proveedores */}
-      <Card className="border border-gray-200">
+      <Card className="border border-border">
         <CardHeader>
           <CardTitle>
-            Proveedores ({filteredProviders.length})
+            Proveedores ({proveedoresConInfo.length})
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {filteredProviders.length === 0 ? (
+          {proveedoresConInfo.length === 0 ? (
             <div className="text-center py-12">
-              <p className="text-gray-500 mb-4">
+              <p className="text-muted-foreground mb-4">
                 {searchTerm ? 'No se encontraron proveedores' : 'No hay proveedores registrados'}
               </p>
               <Button 
                 onClick={() => setIsDialogOpen(true)}
-                className="bg-blue-600 hover:bg-blue-700"
+                className="bg-primary hover:bg-primary/90"
               >
                 <Plus className="h-4 w-4 mr-2" />
                 Crear primer proveedor
               </Button>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-gray-200">
-                    <th className="text-left py-3 px-2 font-medium text-gray-700">Empresa</th>
-                    <th className="text-left py-3 px-2 font-medium text-gray-700">Contacto</th>
-                    <th className="text-left py-3 px-2 font-medium text-gray-700">Teléfono</th>
-                    <th className="text-left py-3 px-2 font-medium text-gray-700">Email</th>
-                    <th className="text-center py-3 px-2 font-medium text-gray-700">Estado</th>
-                    <th className="text-center py-3 px-2 font-medium text-gray-700">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredProviders.map((proveedor) => (
-                    <tr key={proveedor.id} className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-3 px-2">
-                        <div>
-                          <p className="font-medium text-gray-900">{proveedor.nombre}</p>
-                          {proveedor.direccion && (
-                            <p className="text-sm text-gray-500">{proveedor.direccion}</p>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3 px-2 text-gray-600">
-                        {proveedor.contacto}
-                      </td>
-                      <td className="py-3 px-2 text-gray-600">
-                        <div className="flex items-center gap-1">
-                          <Phone className="h-4 w-4" />
-                          {proveedor.telefono}
-                        </div>
-                      </td>
-                      <td className="py-3 px-2 text-gray-600">
-                        {proveedor.email ? (
-                          <div className="flex items-center gap-1">
-                            <Mail className="h-4 w-4" />
-                            {proveedor.email}
+            <div className="space-y-4">
+              {proveedoresConInfo.map((proveedor) => (
+                <Card key={proveedor.id} className="hover:shadow-medium transition-shadow">
+                  <CardContent className="p-6">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-3">
+                          <div className="p-2 rounded-lg bg-muted/50">
+                            <Building className="h-5 w-5 text-muted-foreground" />
                           </div>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-2 text-center">
-                        <span className={`inline-block px-2 py-1 text-xs rounded-full ${
-                          proveedor.activo 
-                            ? 'bg-green-100 text-green-800' 
-                            : 'bg-gray-100 text-gray-800'
-                        }`}>
-                          {proveedor.activo ? 'Activo' : 'Inactivo'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-2">
-                        <div className="flex items-center justify-center gap-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleEdit(proveedor)}
-                            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDelete(proveedor.id)}
-                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          <div>
+                            <h3 className="text-lg font-semibold text-foreground">{proveedor.nombre}</h3>
+                            {proveedor.cuit && (
+                              <p className="text-sm text-muted-foreground font-mono">CUIT: {proveedor.cuit}</p>
+                            )}
+                          </div>
                         </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        
+                        <div className="grid gap-2 md:grid-cols-2 mb-4">
+                          <div className="space-y-1 text-sm">
+                            <div className="flex items-center gap-2 text-muted-foreground">
+                              <Phone className="h-4 w-4" />
+                              <span>{proveedor.telefono}</span>
+                            </div>
+                            {proveedor.email && (
+                              <div className="flex items-center gap-2 text-muted-foreground">
+                                <Mail className="h-4 w-4" />
+                                <span>{proveedor.email}</span>
+                              </div>
+                            )}
+                            {proveedor.direccion && (
+                              <p className="text-muted-foreground">{proveedor.direccion}</p>
+                            )}
+                          </div>
+                          
+                          <div className="space-y-2">
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-muted-foreground">Total compras:</span>
+                              <span className="font-semibold text-foreground">{proveedor.totalCompras}</span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-muted-foreground">Compras pendientes:</span>
+                              <Badge variant={proveedor.comprasPendientes > 0 ? 'destructive' : 'secondary'}>
+                                {proveedor.comprasPendientes}
+                              </Badge>
+                            </div>
+                            <div className="flex justify-between items-center pt-2 border-t border-border">
+                              <span className="text-sm font-semibold text-foreground">Saldo pendiente:</span>
+                              <span className={`font-semibold ${proveedor.saldoPendiente > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                                {formatCurrency(proveedor.saldoPendiente)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Historial de compras (expandible) */}
+                        {proveedor.comprasProveedor.length > 0 && (
+                          <div className="mt-4">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setExpandedProvider(
+                                expandedProvider === proveedor.id ? null : proveedor.id
+                              )}
+                              className="w-full"
+                            >
+                              <Eye className="h-4 w-4 mr-2" />
+                              {expandedProvider === proveedor.id ? 'Ocultar' : 'Ver'} Historial de Compras
+                            </Button>
+                            
+                            {expandedProvider === proveedor.id && (
+                              <div className="mt-4 space-y-2 max-h-60 overflow-y-auto">
+                                {proveedor.comprasProveedor.slice().reverse().map((compra) => (
+                                  <div key={compra.id} className="flex items-center justify-between p-3 rounded-lg border border-border bg-card">
+                                    <div>
+                                      <p className="font-medium text-sm text-foreground">{compra.numero}</p>
+                                      <p className="text-xs text-muted-foreground">{formatDate(compra.fecha)}</p>
+                                    </div>
+                                    <div className="text-right">
+                                      <Badge variant={compra.estado === 'pendiente' ? 'secondary' : 'default'}>
+                                        {compra.estado === 'pendiente' ? 'Pendiente' : 'Pagado'}
+                                      </Badge>
+                                      <p className="text-sm font-semibold text-foreground mt-1">
+                                        {formatCurrency(compra.total)}
+                                      </p>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      
+                      <div className="flex items-start gap-2">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleEdit(proveedor)}
+                          title="Editar"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDelete(proveedor.id)}
+                          title="Eliminar"
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
             </div>
           )}
         </CardContent>

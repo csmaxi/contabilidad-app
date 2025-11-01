@@ -7,6 +7,7 @@ import {
   MovimientoStock, AlertaStock, ResumenInventario, ResumenVentas
 } from '@/types';
 import { storage, generateId } from '@/lib/storage';
+import { obtenerTipoComprobante, calcularIVA } from '@/lib/fiscal';
 
 interface AppState {
   // Datos existentes
@@ -14,7 +15,7 @@ interface AppState {
   transacciones: Transaccion[];
   facturas: Factura[];
   
-  // Nuevos datos para ferretería
+  // Datos del negocio
   productos: Producto[];
   categorias: Categoria[];
   proveedores: Proveedor[];
@@ -82,7 +83,7 @@ const initialState: AppState = {
   transacciones: [],
   facturas: [],
   
-  // Nuevos datos para ferretería
+  // Datos del negocio
   productos: [],
   categorias: [],
   proveedores: [],
@@ -564,9 +565,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // ==================== FUNCIONES PARA FACTURAS ====================
   const addFactura = (facturaData: Omit<Factura, 'id'>) => {
+    // Si la factura no tiene los nuevos campos fiscales, calcularlos
+    const cliente = getClienteById(facturaData.clienteId);
+    const tipoComprobante = facturaData.tipoComprobante || obtenerTipoComprobante(
+      cliente?.condicionFiscal || 'consumidor_final',
+      'responsable_inscripto' // Asumimos que la empresa es RI
+    );
+    
+    const alicuotaIVA = facturaData.alicuotaIVA || 21;
+    const subtotal = facturaData.subtotal || facturaData.items.reduce((sum, item) => sum + item.total, 0);
+    const descuentos = facturaData.descuentos || 0;
+    const subtotalConDescuento = subtotal - descuentos;
+    
+    const calculoIVA = calcularIVA(subtotalConDescuento, tipoComprobante, alicuotaIVA);
+    
     const factura: Factura = {
       ...facturaData,
       id: generateId(),
+      tipoComprobante: tipoComprobante,
+      descuentos: descuentos,
+      baseImponible: facturaData.baseImponible ?? calculoIVA.baseImponible,
+      importeIVA: facturaData.importeIVA ?? calculoIVA.importeIVA,
+      alicuotaIVA: alicuotaIVA,
+      condicionVenta: facturaData.condicionVenta || 'contado',
+      puntoVenta: facturaData.puntoVenta || 1,
+      numeroComprobante: facturaData.numeroComprobante || parseInt(facturaData.numero.split('-').pop() || '1'),
     };
     dispatch({ type: 'ADD_FACTURA', payload: factura });
   };
@@ -682,10 +705,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // ==================== FUNCIONES PARA COMPRAS ====================
   const addCompra = (compraData: Omit<OrdenCompra, 'id' | 'fechaCreacion'>) => {
+    // Si la compra no tiene los nuevos campos fiscales, calcularlos
+    const proveedor = getProveedorById(compraData.proveedorId);
+    const tipoComprobante = compraData.tipoComprobante || obtenerTipoComprobante(
+      proveedor?.condicionFiscal || 'responsable_inscripto',
+      'responsable_inscripto' // Asumimos que la empresa es RI
+    );
+    
+    const alicuotaIVA = compraData.alicuotaIVA || 21;
+    const subtotal = compraData.subtotal || compraData.items.reduce((sum, item) => sum + item.total, 0);
+    const descuentos = compraData.descuentos || 0;
+    const subtotalConDescuento = subtotal - descuentos;
+    
+    const calculoIVA = calcularIVA(subtotalConDescuento, tipoComprobante, alicuotaIVA);
+    
     const compra: OrdenCompra = {
       ...compraData,
       id: generateId(),
       fechaCreacion: new Date(),
+      tipoComprobante: tipoComprobante,
+      descuentos: descuentos,
+      baseImponible: compraData.baseImponible ?? calculoIVA.baseImponible,
+      importeIVA: compraData.importeIVA ?? calculoIVA.importeIVA,
+      alicuotaIVA: alicuotaIVA,
     };
     dispatch({ type: 'ADD_COMPRA', payload: compra });
     
@@ -876,7 +918,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     
     const clientesActivos = state.clientes.filter(c => c.activo).length;
     
-    // Nuevos campos para ferretería
+    // Campos adicionales del negocio
     const hoy = new Date();
     const ventasHoy = state.ventas
       .filter(v => new Date(v.fecha).toDateString() === hoy.toDateString())
@@ -920,7 +962,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     updateFactura,
     deleteFactura,
     
-    // Nuevas funciones para ferretería
+    // Funciones del negocio
     addProducto,
     updateProducto,
     deleteProducto,

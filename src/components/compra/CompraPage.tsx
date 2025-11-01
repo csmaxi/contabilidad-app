@@ -3,37 +3,14 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { formatCurrency, formatDate } from '@/lib/storage';
-import { ShoppingCart, Plus, Package, Building, Search, Edit, Trash2, Eye, FileText } from 'lucide-react';
-
-const Button = ({ onClick, children, variant = "primary", className = "" }: {
-  onClick: () => void;
-  children: React.ReactNode;
-  variant?: "primary" | "secondary" | "danger";
-  className?: string;
-}) => {
-  const baseClass = "px-4 py-2 font-bold border-2 transition-all duration-200";
-  const variantClass = variant === "primary" ? "bg-gray-900 text-white border-gray-900 hover:bg-gray-700" :
-                     variant === "secondary" ? "bg-white text-gray-900 border-gray-900 hover:bg-gray-100" :
-                     "bg-white text-red-600 border-red-600 hover:bg-red-50";
-  
-  return (
-    <button
-      onClick={onClick}
-      className={`${baseClass} ${variantClass} ${className}`}
-    >
-      {children}
-    </button>
-  );
-};
-
-const Card = ({ children, className = "" }: {
-  children: React.ReactNode;
-  className?: string;
-}) => (
-  <div className={`p-6 border-2 border-gray-300 bg-white shadow-md ${className}`}>
-    {children}
-  </div>
-);
+import { ShoppingCart, Plus, Package, Building, Search, Edit, Trash2, Eye, Minus, Download, CheckCircle, XCircle, FileText } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Label } from '@/components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
 
 export default function CompraPage() {
   const { 
@@ -52,8 +29,10 @@ export default function CompraPage() {
   const [selectedProvider, setSelectedProvider] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCategory, setFilterCategory] = useState<string>('todos');
-  const [showHistory, setShowHistory] = useState(false);
+  const [showNewCompra, setShowNewCompra] = useState(false);
+  const [showHistory, setShowHistory] = useState(true);
   const [editingCompra, setEditingCompra] = useState<string | null>(null);
+  const [fechaCompra, setFechaCompra] = useState(new Date().toISOString().split('T')[0]);
 
   // Filtrar productos
   const filteredProducts = useMemo(() => {
@@ -106,7 +85,7 @@ export default function CompraPage() {
       
       return {
         id: `item-${Date.now()}-${productId}`,
-        productoId,
+        productoId: productId,
         cantidad,
         precioUnitario: producto.precioCompra,
         descuento: 0,
@@ -121,7 +100,7 @@ export default function CompraPage() {
     const nuevaCompra = {
       numero: generarNumeroCompra(),
       proveedorId: selectedProvider,
-      fecha: new Date(),
+      fecha: new Date(fechaCompra),
       estado: 'pendiente' as const,
       items: items.filter(item => item !== null) as any,
       subtotal,
@@ -134,7 +113,58 @@ export default function CompraPage() {
     addCompra(nuevaCompra);
     setSelectedItems({});
     setSelectedProvider('');
-    alert('¡Orden de compra creada exitosamente!');
+    setFechaCompra(new Date().toISOString().split('T')[0]);
+    setShowNewCompra(false);
+    alert('¡Compra registrada exitosamente!');
+  };
+
+  const handleMarkAsPaid = (compraId: string) => {
+    const compra = compras.find(c => c.id === compraId);
+    if (!compra) return;
+    
+    updateCompra({
+      ...compra,
+      estado: 'recibida' as const
+    });
+    
+    // Actualizar stock automáticamente
+    compra.items.forEach(item => {
+      updateStock(item.productoId, item.cantidad, 'entrada', `Compra ${compra.numero}`);
+    });
+    
+    alert('Compra marcada como pagada y stock actualizado');
+  };
+
+  const handleDownloadComprobante = (compraId: string) => {
+    const compra = compras.find(c => c.id === compraId);
+    if (!compra) return;
+    
+    // Simular descarga de PDF
+    const proveedor = getProveedorById(compra.proveedorId);
+    const contenido = `
+COMPROBANTE DE COMPRA
+Número: ${compra.numero}
+Fecha: ${formatDate(compra.fecha)}
+Proveedor: ${proveedor?.nombre || 'N/A'}
+
+Items:
+${compra.items.map(item => {
+  const producto = productos.find(p => p.id === item.productoId);
+  return `- ${producto?.nombre || 'Producto'} x${item.cantidad} = ${formatCurrency(item.total)}`;
+}).join('\n')}
+
+Subtotal: ${formatCurrency(compra.subtotal)}
+IVA (21%): ${formatCurrency(compra.impuestos)}
+Total: ${formatCurrency(compra.total)}
+    `;
+    
+    const blob = new Blob([contenido], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `compra-${compra.numero}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleReceiveOrder = (compraId: string) => {
@@ -167,298 +197,317 @@ export default function CompraPage() {
     return sum + (producto ? producto.precioCompra * cantidad : 0);
   }, 0);
 
-  const comprasStats = {
-    pendientes: compras.filter(c => c.estado === 'pendiente').length,
-    recibidas: compras.filter(c => c.estado === 'recibida').length,
-    total: compras.reduce((sum, c) => sum + c.total, 0),
-    mesActual: compras.filter(c => {
-      const fecha = new Date(c.fecha);
-      const hoy = new Date();
-      return fecha.getMonth() === hoy.getMonth() && fecha.getFullYear() === hoy.getFullYear();
-    }).reduce((sum, c) => sum + c.total, 0)
-  };
-
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="text-center border-b-2 border-gray-300 pb-6">
-        <div className="flex items-center justify-center gap-4 mb-4">
-          <ShoppingCart className="h-12 w-12 text-gray-600" />
-          <h1 className="text-4xl font-bold text-gray-900 font-mono">
-            GESTIÓN DE COMPRAS
-          </h1>
-        </div>
-        <p className="text-lg text-gray-600 font-mono">
-          Administra compras, proveedores y reposición de stock
-        </p>
-      </div>
-
-      {/* Estadísticas de Compras */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <div className="p-4 border-2 border-gray-300 bg-white text-center">
-          <div className="text-2xl font-bold text-gray-900 font-mono">
-            {comprasStats.pendientes}
+      <div className="pb-6 border-b border-border">
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <div>
+            <h1 className="text-3xl font-semibold text-foreground">
+              Compras
+            </h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Registra y controla lo que compras (productos, servicios, insumos)
+            </p>
           </div>
-          <p className="text-gray-600">Órdenes Pendientes</p>
-        </div>
-        <div className="p-4 border-2 border-gray-300 bg-white text-center">
-          <div className="text-2xl font-bold text-gray-900 font-mono">
-            {comprasStats.recibidas}
-          </div>
-          <p className="text-gray-600">Órdenes Recibidas</p>
-        </div>
-        <div className="p-4 border-2 border-gray-300 bg-white text-center">
-          <div className="text-2xl font-bold text-gray-900 font-mono">
-            {formatCurrency(comprasStats.total)}
-          </div>
-          <p className="text-gray-600">Total Histórico</p>
-        </div>
-        <div className="p-4 border-2 border-gray-300 bg-white text-center">
-          <div className="text-2xl font-bold text-gray-900 font-mono">
-            {formatCurrency(comprasStats.mesActual)}
-          </div>
-          <p className="text-gray-600">Este Mes</p>
+          <Button onClick={() => setShowNewCompra(!showNewCompra)} size="lg" className="bg-primary hover:bg-primary/90">
+            <Plus className="h-5 w-5 mr-2" />
+            Nueva Compra
+          </Button>
         </div>
       </div>
 
-      {/* Controles */}
-      <div className="flex gap-4">
-        <Button onClick={() => setShowHistory(!showHistory)}>
-          {showHistory ? 'Ocultar' : 'Ver'} Historial
-        </Button>
-        <Button onClick={() => setFilterCategory('stock_bajo')} variant="secondary">
-          Ver Solo Stock Bajo
-        </Button>
-        <Button onClick={() => setFilterCategory('todos')} variant="secondary">
-          Ver Todos
-        </Button>
-      </div>
-
-      {/* Nueva Orden de Compra */}
-      <Card>
-        <h3 className="text-2xl font-bold mb-6 text-center text-gray-900 font-mono">
-          NUEVA ORDEN DE COMPRA
-        </h3>
-        
-        {/* Selección de Proveedor */}
-        <div className="mb-6">
-          <label className="block font-bold mb-2 text-gray-800">
-            Proveedor:
-          </label>
-          <select
-            value={selectedProvider}
-            onChange={(e) => setSelectedProvider(e.target.value)}
-            className="w-full p-3 border-2 border-gray-300 bg-white"
-          >
-            <option value="">Seleccionar proveedor</option>
-            {proveedores.filter(p => p.activo).map((proveedor) => (
-              <option key={proveedor.id} value={proveedor.id}>
-                {proveedor.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Búsqueda de Productos */}
-        <div className="mb-6">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Buscar productos..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 p-3 border-2 border-gray-300"
-            />
-          </div>
-        </div>
-
-        {/* Carrito de Compra */}
-        {Object.keys(selectedItems).length > 0 && (
-          <div className="mb-6 p-4 border-2 border-gray-400 bg-gray-50">
-            <h4 className="font-bold mb-4 text-gray-900">CARRITO DE COMPRA</h4>
-            <div className="space-y-3 mb-4">
-              {Object.entries(selectedItems).map(([productId, cantidad]) => {
-                const producto = productos.find(p => p.id === productId);
-                if (!producto) return null;
-                
-                return (
-                  <div key={productId} className="flex items-center justify-between p-3 border border-gray-300 bg-white">
-                    <div>
-                      <span className="font-bold text-gray-900">{producto.nombre}</span>
-                      <span className="text-sm ml-2 text-gray-600">
-                        ({formatCurrency(producto.precioCompra)} c/u)
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={() => handleRemoveItem(productId)}
-                        className="w-8 h-8 border border-gray-400 bg-white text-gray-900 font-bold"
-                      >
-                        -
-                      </button>
-                      <span className="font-bold text-lg text-gray-900 min-w-[2rem] text-center">
-                        {cantidad}
-                      </span>
-                      <button
-                        onClick={() => handleAddItem(productId)}
-                        className="w-8 h-8 border border-gray-400 bg-white text-gray-900 font-bold"
-                      >
-                        +
-                      </button>
-                      <span className="font-bold ml-4 text-gray-900 min-w-[5rem] text-right">
-                        {formatCurrency(producto.precioCompra * cantidad)}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="text-center border-t pt-4 border-gray-300">
-              <div className="text-3xl font-bold mb-4 text-gray-900 font-mono">
-                TOTAL: {formatCurrency(totalCompra)}
-              </div>
-              <Button onClick={handleCreateCompra}>
-                CREAR ORDEN DE COMPRA
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Lista de Productos */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filteredProducts.map((producto) => {
-            const needsRestock = producto.stock <= producto.stockMinimo;
-            return (
-              <div 
-                key={producto.id}
-                className={`p-4 border-2 ${needsRestock ? 'border-gray-600 bg-gray-100' : 'border-gray-300 bg-white'}`}
-              >
-                <div className="flex items-center gap-2 mb-2">
-                  <Package className="h-5 w-5 text-gray-600" />
-                  <h4 className="font-bold text-gray-900">{producto.nombre}</h4>
-                </div>
-                <p className="text-sm mb-2 text-gray-600">Código: {producto.codigo}</p>
-                <p className="text-sm mb-2 text-gray-600">
-                  Stock: {producto.stock} / Mínimo: {producto.stockMinimo}
-                </p>
-                <p className="font-bold mb-3 text-gray-900">
-                  {formatCurrency(producto.precioCompra)}
-                </p>
-                <div className="flex items-center justify-between">
-                  <span className={`px-2 py-1 text-sm font-bold border ${
-                    needsRestock ? 'bg-gray-800 text-white border-gray-800' : 'bg-white text-gray-800 border-gray-300'
-                  }`}>
-                    {needsRestock ? 'REPONER' : 'OK'}
-                  </span>
-                  <button
-                    onClick={() => handleAddItem(producto.id)}
-                    className="px-3 py-1 bg-gray-900 text-white border border-gray-900 font-bold"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </Card>
-
-      {/* Historial de Compras */}
+      {/* Listado de Compras */}
       {showHistory && (
         <Card>
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-2xl font-bold text-gray-900 font-mono">
-              HISTORIAL DE COMPRAS
-            </h3>
-            <Button onClick={() => setShowHistory(false)} variant="secondary">
-              Ocultar
-            </Button>
-          </div>
-          
-          {compras.length === 0 ? (
-            <p className="text-center text-lg text-gray-600">
-              No hay compras registradas
-            </p>
-          ) : (
-            <div className="space-y-4">
-              {compras.map((compra) => {
-                const proveedor = getProveedorById(compra.proveedorId);
-                return (
-                  <div 
-                    key={compra.id}
-                    className="flex items-center justify-between p-4 border border-gray-300 bg-gray-50"
-                  >
-                    <div className="flex-1">
-                      <div className="flex items-center gap-4 mb-2">
-                        <span className="font-bold text-gray-900">{compra.numero}</span>
-                        <span className="text-sm text-gray-600">{formatDate(compra.fecha)}</span>
-                        <span className="text-sm text-gray-600">
-                          {proveedor?.nombre || 'Proveedor eliminado'}
-                        </span>
-                      </div>
-                      <div className="text-sm text-gray-600">
-                        {compra.items.length} productos | {formatCurrency(compra.total)}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className={`px-3 py-1 text-sm font-bold border ${
-                        compra.estado === 'pendiente' ? 'bg-yellow-100 text-yellow-800 border-yellow-300' :
-                        compra.estado === 'recibida' ? 'bg-green-100 text-green-800 border-green-300' :
-                        'bg-gray-100 text-gray-800 border-gray-300'
-                      }`}>
-                        {compra.estado.toUpperCase()}
-                      </span>
-                      {compra.estado === 'pendiente' && (
-                        <Button onClick={() => handleReceiveOrder(compra.id)} variant="secondary">
-                          Recibir
-                        </Button>
-                      )}
-                      <Button onClick={() => handleDeleteCompra(compra.id)} variant="danger">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          <CardHeader>
+            <CardTitle>Listado de Compras</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {compras.length === 0 ? (
+              <div className="text-center py-12">
+                <p className="text-muted-foreground mb-4">
+                  No hay compras registradas aún
+                </p>
+                <Button onClick={() => setShowNewCompra(true)}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Crear Primera Compra
+                </Button>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Fecha</TableHead>
+                      <TableHead>Proveedor</TableHead>
+                      <TableHead className="text-right">Total</TableHead>
+                      <TableHead className="text-center">Estado</TableHead>
+                      <TableHead className="text-center">Acciones</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {compras.slice().reverse().map((compra) => {
+                      const proveedor = getProveedorById(compra.proveedorId);
+                      const isPaid = compra.estado === 'recibida';
+                      return (
+                        <TableRow key={compra.id} className="hover:bg-muted/50">
+                          <TableCell className="font-medium">
+                            {formatDate(compra.fecha)}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Building className="h-4 w-4 text-muted-foreground" />
+                              <span>{proveedor?.nombre || 'Proveedor eliminado'}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right font-semibold">
+                            {formatCurrency(compra.total)}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Badge variant={isPaid ? 'default' : 'secondary'}>
+                              {isPaid ? 'Pagado' : 'Pendiente'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center justify-center gap-2">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleMarkAsPaid(compra.id)}
+                                disabled={isPaid}
+                                title="Marcar como pagado"
+                              >
+                                <CheckCircle className={cn("h-4 w-4", isPaid ? "text-green-600" : "text-muted-foreground")} />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleDownloadComprobante(compra.id)}
+                                title="Descargar comprobante"
+                              >
+                                <Download className="h-4 w-4 text-muted-foreground" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => setEditingCompra(compra.id)}
+                                title="Editar"
+                              >
+                                <Edit className="h-4 w-4 text-muted-foreground" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleDeleteCompra(compra.id)}
+                                title="Eliminar"
+                              >
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
         </Card>
       )}
 
-      {/* Gestión de Proveedores Rápida */}
-      <Card>
-        <h3 className="text-2xl font-bold mb-6 text-center text-gray-900 font-mono">
-          PROVEEDORES ACTIVOS
-        </h3>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {proveedores.filter(p => p.activo).map((proveedor) => {
-            const productosProveedor = productos.filter(p => p.proveedorId === proveedor.id);
-            const comprasProveedor = compras.filter(c => c.proveedorId === proveedor.id);
-            const totalComprado = comprasProveedor.reduce((sum, c) => sum + c.total, 0);
-            
-            return (
-              <div key={proveedor.id} className="p-4 border-2 border-gray-300 bg-white">
-                <div className="flex items-center gap-2 mb-2">
-                  <Building className="h-5 w-5 text-gray-600" />
-                  <h4 className="font-bold text-gray-900">{proveedor.nombre}</h4>
-                </div>
-                <p className="text-sm text-gray-600 mb-2">
-                  Contacto: {proveedor.contacto}
-                </p>
-                <p className="text-sm text-gray-600 mb-2">
-                  Teléfono: {proveedor.telefono}
-                </p>
-                <div className="text-sm text-gray-600 space-y-1">
-                  <div>Productos: {productosProveedor.length}</div>
-                  <div>Compras: {comprasProveedor.length}</div>
-                  <div className="font-bold">Total: {formatCurrency(totalComprado)}</div>
-                </div>
+      {/* Nueva Compra */}
+      {showNewCompra && (
+        <Card className="border-primary/20">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle>Nueva Compra</CardTitle>
+            <Button variant="ghost" size="icon" onClick={() => setShowNewCompra(false)}>
+              <XCircle className="h-5 w-5" />
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Fecha y Proveedor */}
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label>Fecha</Label>
+              <Input
+                type="date"
+                value={fechaCompra}
+                onChange={(e) => setFechaCompra(e.target.value)}
+                className="w-full"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Proveedor</Label>
+              <select
+                value={selectedProvider}
+                onChange={(e) => setSelectedProvider(e.target.value)}
+                className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-soft transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <option value="">Seleccionar proveedor</option>
+                {proveedores.filter(p => p.activo).map((proveedor) => (
+                  <option key={proveedor.id} value={proveedor.id}>
+                    {proveedor.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Búsqueda de Productos */}
+          <div className="space-y-2">
+            <Label>Buscar productos</Label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <Input
+                type="text"
+                placeholder="Buscar productos..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+          </div>
+
+          {/* Carrito de Compra */}
+          {Object.keys(selectedItems).length > 0 && (
+            <div className="p-6 rounded-lg border border-border bg-muted/30">
+              <h4 className="font-semibold mb-4 text-foreground">Productos Seleccionados</h4>
+              <div className="space-y-3 mb-4">
+                {Object.entries(selectedItems).map(([productId, cantidad]) => {
+                  const producto = productos.find(p => p.id === productId);
+                  if (!producto) return null;
+                  
+                  return (
+                    <div key={productId} className="flex items-center justify-between p-3 rounded-lg border border-border bg-card">
+                      <div className="flex-1">
+                        <span className="font-medium text-foreground">{producto.nombre}</span>
+                        <span className="text-sm ml-2 text-muted-foreground">
+                          {formatCurrency(producto.precioCompra)} c/u
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={() => handleRemoveItem(productId)}
+                          className="h-8 w-8"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </Button>
+                        <span className="font-semibold text-lg text-foreground min-w-[2rem] text-center">
+                          {cantidad}
+                        </span>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={() => handleAddItem(productId)}
+                          className="h-8 w-8"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </Button>
+                        <span className="font-semibold ml-4 text-foreground min-w-[5rem] text-right">
+                          {formatCurrency(producto.precioCompra * cantidad)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
+              <div className="border-t border-border pt-4 space-y-2">
+                <div className="flex justify-between text-base">
+                  <span className="text-muted-foreground">Subtotal:</span>
+                  <span className="font-semibold text-foreground">{formatCurrency(totalCompra)}</span>
+                </div>
+                <div className="flex justify-between text-base">
+                  <span className="text-muted-foreground">IVA (21%):</span>
+                  <span className="font-semibold text-foreground">{formatCurrency(totalCompra * 0.21)}</span>
+                </div>
+                <div className="flex justify-between items-center pt-2 border-t border-border mt-2">
+                  <span className="text-lg font-semibold text-foreground">Total:</span>
+                  <span className="text-2xl font-semibold text-foreground">
+                    {formatCurrency(totalCompra * 1.21)}
+                  </span>
+                </div>
+                <Button onClick={handleCreateCompra} className="w-full mt-4" size="lg">
+                  Guardar Compra
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Lista de Productos/Servicios */}
+          <div className="space-y-4">
+            <h4 className="font-semibold text-foreground">Productos/Servicios</h4>
+            <div className="relative mb-4">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <Input
+                type="text"
+                placeholder="Buscar productos..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Producto/Servicio</TableHead>
+                    <TableHead>Código</TableHead>
+                    <TableHead className="text-right">Precio Unitario</TableHead>
+                    <TableHead className="text-center">Cantidad</TableHead>
+                    <TableHead className="text-center">Acción</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredProducts.map((producto) => {
+                    const cantidad = selectedItems[producto.id] || 0;
+                    return (
+                      <TableRow key={producto.id} className="hover:bg-muted/50">
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Package className="h-4 w-4 text-muted-foreground" />
+                            <div>
+                              <p className="font-medium text-foreground">{producto.nombre}</p>
+                              <p className="text-xs text-muted-foreground">Stock: {producto.stock}</p>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-mono text-sm text-muted-foreground">
+                          {producto.codigo}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-foreground">
+                          {formatCurrency(producto.precioCompra)}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          {cantidad > 0 && (
+                            <span className="font-semibold text-foreground">{cantidad}</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleAddItem(producto.id)}
+                          >
+                            <Plus className="h-4 w-4 mr-1" />
+                            Agregar
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+        </CardContent>
       </Card>
+      )}
     </div>
   );
 }

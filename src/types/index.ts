@@ -1,3 +1,5 @@
+import { CondicionFiscal, TipoComprobante } from '@/lib/fiscal';
+
 export interface Cliente {
   id: string;
   nombre: string;
@@ -5,7 +7,7 @@ export interface Cliente {
   telefono: string;
   direccion: string;
   cuit?: string;
-  condicionFiscal?: 'responsable_inscripto' | 'monotributista' | 'consumidor_final' | 'exento';
+  condicionFiscal?: CondicionFiscal;
   limiteCredito?: number;
   saldoActual?: number;
   descuentoHabitual?: number;
@@ -32,14 +34,29 @@ export interface Transaccion {
 export interface Factura {
   id: string;
   numero: string;
+  puntoVenta?: number; // Punto de venta fiscal (4 dígitos)
+  numeroComprobante?: number; // Número de comprobante fiscal (8 dígitos)
+  tipoComprobante: TipoComprobante; // A, B, C, E, M
   clienteId: string;
   fecha: Date;
   fechaVencimiento: Date;
+  fechaServicioDesde?: Date; // Para facturas de servicios
+  fechaServicioHasta?: Date; // Para facturas de servicios
   items: ItemFactura[];
   subtotal: number;
-  impuestos: number;
+  descuentos: number;
+  baseImponible: number; // Base imponible para IVA
+  importeIVA: number; // Importe de IVA
+  alicuotaIVA: number; // Alicuota de IVA aplicada
+  otrosImpuestos?: number; // Otros impuestos (IIBB, etc.)
   total: number;
-  estado: 'pendiente' | 'pagada' | 'vencida';
+  estado: 'pendiente' | 'pagada' | 'vencida' | 'anulada';
+  condicionVenta: 'contado' | 'cuenta_corriente' | 'cheque' | 'tarjeta';
+  metodoPago?: 'efectivo' | 'tarjeta' | 'transferencia' | 'cheque' | 'cuenta_corriente';
+  observaciones?: string;
+  // Campos para libro IVA
+  fechaPago?: Date;
+  numeroComprobantePago?: string;
 }
 
 export interface ItemFactura {
@@ -58,7 +75,7 @@ export interface ResumenFinanciero {
   beneficio: number;
   facturasPendientes: number;
   clientesActivos: number;
-  // Nuevos campos para ferretería
+  // Campos adicionales del negocio
   ventasHoy: number;
   comprasMes: number;
   valorInventario: number;
@@ -120,7 +137,7 @@ export interface Proveedor {
   email?: string;
   direccion?: string;
   cuit?: string;
-  condicionFiscal?: string;
+  condicionFiscal?: CondicionFiscal;
   tiempoEntrega?: number; // días
   activo: boolean;
   fechaCreacion: Date;
@@ -184,11 +201,19 @@ export interface OrdenCompra {
   estado: 'pendiente' | 'enviada' | 'recibida' | 'cancelada';
   items: ItemOrdenCompra[];
   subtotal: number;
-  impuestos: number;
   descuentos: number;
+  baseImponible: number; // Base imponible para IVA
+  importeIVA: number; // Importe de IVA
+  alicuotaIVA: number; // Alicuota de IVA aplicada
+  otrosImpuestos?: number; // Otros impuestos (IIBB, etc.)
   total: number;
   observaciones?: string;
   fechaCreacion: Date;
+  // Factura del proveedor relacionada
+  facturaProveedor?: string; // Número de factura del proveedor
+  tipoComprobante?: TipoComprobante; // Tipo de comprobante recibido
+  puntoVenta?: number;
+  numeroComprobante?: number;
 }
 
 export interface ItemOrdenCompra {
@@ -223,15 +248,21 @@ export interface ItemRecepcion {
 export interface Venta {
   id: string;
   numero: string;
+  puntoVenta?: number; // Punto de venta fiscal
+  numeroComprobante?: number; // Número de comprobante fiscal
+  tipoComprobante: TipoComprobante; // A, B, C, E, M
   clienteId?: string; // Opcional para ventas al contado
   fecha: Date;
   items: ItemVenta[];
   subtotal: number;
   descuentos: number;
-  impuestos: number;
+  baseImponible: number; // Base imponible para IVA
+  importeIVA: number; // Importe de IVA
+  alicuotaIVA: number; // Alicuota de IVA aplicada
+  otrosImpuestos?: number; // Otros impuestos (IIBB, etc.)
   total: number;
   metodoPago: 'efectivo' | 'tarjeta' | 'transferencia' | 'cheque' | 'cuenta_corriente';
-  estado: 'completada' | 'pendiente' | 'cancelada' | 'devuelta';
+  estado: 'completada' | 'pendiente' | 'cancelada' | 'devuelta' | 'anulada';
   vendedor?: string;
   observaciones?: string;
   fechaCreacion: Date;
@@ -331,19 +362,19 @@ export interface ConfiguracionTienda {
 
 // ==================== CATEGORÍAS PREDEFINIDAS ====================
 
-export const CATEGORIAS_FERRETERIA = [
-  { nombre: 'Herramientas Manuales', icono: '🔧' },
-  { nombre: 'Herramientas Eléctricas', icono: '⚡' },
-  { nombre: 'Tornillos y Fijaciones', icono: '🔩' },
-  { nombre: 'Pinturas y Barnices', icono: '🎨' },
-  { nombre: 'Plomería', icono: '🚿' },
-  { nombre: 'Electricidad', icono: '💡' },
-  { nombre: 'Construcción', icono: '🧱' },
-  { nombre: 'Jardinería', icono: '🌱' },
-  { nombre: 'Seguridad', icono: '🔒' },
-  { nombre: 'Limpieza', icono: '🧽' },
-  { nombre: 'Adhesivos y Selladores', icono: '🧴' },
-  { nombre: 'Materiales Diversos', icono: '📦' }
+export const CATEGORIAS_GENERICAS = [
+  { nombre: 'Categoría General', icono: '📦' },
+  { nombre: 'Productos Principales', icono: '⭐' },
+  { nombre: 'Productos Secundarios', icono: '📋' },
+  { nombre: 'Servicios', icono: '🛠️' },
+  { nombre: 'Accesorios', icono: '🔧' },
+  { nombre: 'Repuestos', icono: '⚙️' },
+  { nombre: 'Materiales', icono: '🧱' },
+  { nombre: 'Insumos', icono: '📦' },
+  { nombre: 'Herramientas', icono: '🔨' },
+  { nombre: 'Equipos', icono: '💻' },
+  { nombre: 'Mercadería', icono: '🛒' },
+  { nombre: 'Diversos', icono: '📦' }
 ] as const;
 
 export const CATEGORIAS_INGRESOS = [
@@ -366,3 +397,196 @@ export const CATEGORIAS_GASTOS = [
 
 export type CategoriaIngreso = typeof CATEGORIAS_INGRESOS[number];
 export type CategoriaGasto = typeof CATEGORIAS_GASTOS[number];
+
+// ==================== SISTEMA CONTABLE PROFESIONAL ====================
+
+/**
+ * Registro del Libro IVA Ventas
+ */
+export interface RegistroIVAVentas {
+  id: string;
+  fecha: Date;
+  puntoVenta: number;
+  numeroComprobante: number;
+  tipoComprobante: TipoComprobante;
+  numeroComprobanteFormateado: string; // Formato: 0001-00000001
+  clienteId: string;
+  clienteNombre: string;
+  clienteCUIT?: string;
+  condicionFiscal: CondicionFiscal;
+  baseImponible: number;
+  importeIVA: number;
+  alicuotaIVA: number;
+  total: number;
+  estado: 'pendiente' | 'pagada' | 'anulada';
+  fechaVencimiento?: Date;
+  fechaPago?: Date;
+  facturaId: string; // Referencia a la factura
+}
+
+/**
+ * Registro del Libro IVA Compras
+ */
+export interface RegistroIVACompras {
+  id: string;
+  fecha: Date;
+  puntoVenta?: number;
+  numeroComprobante?: number;
+  tipoComprobante: TipoComprobante;
+  numeroComprobanteFormateado?: string;
+  proveedorId: string;
+  proveedorNombre: string;
+  proveedorCUIT?: string;
+  condicionFiscal: CondicionFiscal;
+  baseImponible: number;
+  importeIVA: number;
+  alicuotaIVA: number;
+  importeNetoGravado: number; // Para crédito fiscal
+  importeNetoNoGravado: number;
+  importeExento: number;
+  importeNetoIva: number; // Crédito fiscal computable
+  total: number;
+  estado: 'pendiente' | 'pagada' | 'anulada';
+  fechaVencimiento?: Date;
+  fechaPago?: Date;
+  compraId: string; // Referencia a la compra
+}
+
+/**
+ * Plan de Cuentas - Estructura jerárquica
+ */
+export interface CuentaContable {
+  codigo: string; // Código único (ej: "1.1.01.001")
+  nombre: string;
+  tipo: 'activo' | 'pasivo' | 'patrimonio' | 'ingreso' | 'gasto';
+  naturaleza: 'deudora' | 'acreedora';
+  nivel: number; // Nivel jerárquico (1, 2, 3, etc.)
+  padre?: string; // Código de la cuenta padre
+  permiteMovimientos: boolean; // Si permite asientos directamente
+  activa: boolean;
+  fechaCreacion: Date;
+}
+
+/**
+ * Asiento Contable (Partida Doble)
+ */
+export interface AsientoContable {
+  id: string;
+  numero: number; // Número de asiento
+  fecha: Date;
+  tipo: 'manual' | 'automatico' | 'ajuste';
+  concepto: string;
+  debe: number; // Suma del debe
+  haber: number; // Suma del haber
+  movimientos: MovimientoContable[];
+  comprobanteId?: string; // Referencia a factura/compra/venta
+  comprobanteTipo?: 'factura' | 'compra' | 'venta' | 'transaccion';
+  usuario?: string;
+  fechaCreacion: Date;
+}
+
+/**
+ * Movimiento Contable (Parte de un asiento)
+ */
+export interface MovimientoContable {
+  id: string;
+  cuentaCodigo: string;
+  cuentaNombre: string;
+  debe: number;
+  haber: number;
+  concepto: string;
+}
+
+/**
+ * Balance de Comprobación
+ */
+export interface BalanceComprobacion {
+  fechaDesde: Date;
+  fechaHasta: Date;
+  cuentas: CuentaBalance[];
+  totalDebe: number;
+  totalHaber: number;
+  diferencia: number;
+}
+
+export interface CuentaBalance {
+  codigo: string;
+  nombre: string;
+  saldoAnterior: number;
+  debe: number;
+  haber: number;
+  saldoActual: number;
+}
+
+/**
+ * Estado de Resultados
+ */
+export interface EstadoResultados {
+  fechaDesde: Date;
+  fechaHasta: Date;
+  ingresos: {
+    ventas: number;
+    servicios: number;
+    otrosIngresos: number;
+    total: number;
+  };
+  costos: {
+    costoVentas: number;
+    total: number;
+  };
+  gastos: {
+    administrativos: number;
+    comerciales: number;
+    financieros: number;
+    impuestos: number;
+    total: number;
+  };
+  utilidadBruta: number;
+  utilidadOperativa: number;
+  utilidadNeta: number;
+}
+
+/**
+ * Balance General
+ */
+export interface BalanceGeneral {
+  fecha: Date;
+  activo: {
+    circulante: {
+      caja: number;
+      banco: number;
+      clientes: number;
+      inventario: number;
+      otros: number;
+      total: number;
+    };
+    noCirculante: {
+      propiedad: number;
+      equipos: number;
+      otros: number;
+      total: number;
+    };
+    total: number;
+  };
+  pasivo: {
+    circulante: {
+      proveedores: number;
+      impuestos: number;
+      otros: number;
+      total: number;
+    };
+    noCirculante: {
+      prestamos: number;
+      otros: number;
+      total: number;
+    };
+    total: number;
+  };
+  patrimonio: {
+    capital: number;
+    reservas: number;
+    utilidades: number;
+    total: number;
+  };
+  totalPasivoPatrimonio: number;
+}
